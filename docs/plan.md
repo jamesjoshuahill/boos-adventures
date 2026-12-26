@@ -1,0 +1,71 @@
+# Plan: first playable version
+
+Status: proposed. None of this is built yet.
+
+The Boo's Adventures is a 2D platform game for a desktop browser. You play Annie, nickname The Boo, a very fluffy brown dog who loves orange, bouncy balls. The first level is in a park: jump the trees and the moving bushes, and collect every ball.
+
+## Choices
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Game library | None: plain canvas | One level with simple box collisions doesn't need one. |
+| Tools | TypeScript, Vite, Vitest, Node 24 | Vitest is the only addition to what was agreed; it runs the tests. |
+| Art | Drawn in code, soft cartoon style | No outside assets. |
+| Controls | Left/right arrows or A/D to run; Space, up arrow or W to jump; R to restart | Letting go of jump early gives a lower hop. |
+| Touching a tree | Solid: it blocks Annie, but she can stand on top | Forgiving, and balls can bounce on treetops. |
+| Touching a bush | Annie is bounced away and is dizzy for 0.4 seconds | No lives and no game over. |
+| Finishing | Collecting the last ball completes the level | A counter shows how many are left. |
+| Sound | None in this version | Keeps it small. |
+
+## The level
+
+The park is about four screens wide and scrolls with Annie. Sizes are in pixels, in a 960 by 540 view.
+
+- **Trees:** six, from 80 to 130 high. Two stand close together, with a ball between them.
+- **Bushes:** three, about 52 to 56 high, each sliding over its own stretch of 250 to 300 and back in 7 to 8 seconds.
+- **Balls:** ten. Seven bounce on the ground and three on treetops. All are past the first tree, so Annie has to jump to get any of them.
+- **Jump:** Annie's feet rise about 218, well above the tallest tree at 130. She runs at 320 a second.
+- **Room to land:** the stretch a bush covers always stops more than Annie's width short of a tree, so she can't be trapped.
+
+These numbers are starting points, to be tuned once the game has been played.
+
+## Code layout
+
+| Path | Contents |
+| --- | --- |
+| `src/game/level.ts` | The park: positions and sizes of trees, bushes and balls |
+| `src/game/rules.ts` | Movement, jumping, collisions, bushes and collecting; no browser code |
+| `src/draw/` | Drawing Annie, the park and the ball counter |
+| `src/main.ts` | Keyboard, game loop and canvas size |
+| `tests/` | Unit tests for the rules and the level |
+
+The rules advance in fixed steps of 1/120 second, so the game plays the same at any screen refresh rate and the tests are repeatable.
+
+## Project setup
+
+- Vite's dev server on port 5174 with `strictPort`, listening on all interfaces so it can be reached from outside the container.
+- npm scripts: `dev`, `build`, `typecheck` and `test`.
+- A `.gitignore` for `node_modules` and `dist`, and a short README with the controls and how to run the game.
+
+## Checks
+
+Unit tests will cover:
+
+- running, stopping at trees and at the edges of the park
+- a jump clearing the tallest tree
+- bushes staying within their stretch, and bouncing Annie away
+- balls bouncing, and being collected once
+- the last ball completing the level
+- every ball being reachable: a scripted player finishes the whole level using only the normal controls
+
+Then the typecheck and the build.
+
+The sandbox has no browser. Still pictures of the drawing code can be rendered outside a browser to catch obvious mistakes, but how the game looks and feels in motion needs the user to play it.
+
+## Order of work
+
+1. Project setup, rules, level and tests.
+2. Drawing, keyboard and game loop.
+3. Run the tests, typecheck and build, then start the dev server.
+4. Propose the commit. The user plays at http://localhost:5174.
+5. Merge into `main` only when the user has played it and asks for that.
