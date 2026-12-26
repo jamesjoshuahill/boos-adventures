@@ -1,6 +1,6 @@
 # Plan: first playable version
 
-Status: proposed. None of this is built yet.
+Status: built, and waiting to be played. The numbers below are still to be tuned.
 
 The Boo's Adventures is a 2D platform game for a desktop browser. You play Annie, nickname The Boo, a very fluffy brown dog who loves orange, bouncy balls. The first level is in a park: jump the trees and the moving bushes, and collect every ball.
 

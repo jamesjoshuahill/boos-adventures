@@ -1,0 +1,238 @@
+import { describe, expect, test } from 'vitest'
+import { park, type Level } from '../src/game/level'
+import {
+  ANNIE_WIDTH,
+  BALL_RADIUS,
+  DIZZY_TIME,
+  GROUND_Y,
+  RUN_SPEED,
+  STEP,
+  ballY,
+  ballsLeft,
+  bushX,
+  isComplete,
+  newGame,
+  step,
+  type Game,
+  type Input,
+} from '../src/game/rules'
+
+const HALF = ANNIE_WIDTH / 2
+/** Out of reach, so that the level isn't complete. */
+const farBall = { x: 1000, floor: 1000, bounce: 50 }
+
+function field(parts: Partial<Level> = {}): Level {
+  return { width: 2000, startX: 500, trees: [], bushes: [], balls: [farBall], ...parts }
+}
+
+function keys(held: Partial<Input> = {}): Input {
+  return { left: false, right: false, jump: false, jumpPressed: false, ...held }
+}
+
+function play(game: Game, seconds: number, input: Input = keys(), each?: () => void): void {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) {
+    step(game, i === 0 ? input : { ...input, jumpPressed: false })
+    each?.()
+  }
+}
+
+/** Highest Annie's feet get above the ground when jump is held for the given time. */
+function jumpHeight(held: number): number {
+  const game = newGame(field())
+  let highest = GROUND_Y
+  const watch = () => (highest = Math.min(highest, game.annie.y))
+  play(game, held, keys({ jump: true, jumpPressed: true }), watch)
+  play(game, 1, keys(), watch)
+  return GROUND_Y - highest
+}
+
+describe('running', () => {
+  test('goes both ways, and stops when the keys are let go', () => {
+    const game = newGame(field())
+    play(game, 1, keys({ right: true }))
+    expect(game.annie.vx).toBe(RUN_SPEED)
+    expect(game.annie.x).toBeGreaterThan(780)
+    play(game, 0.5)
+    expect(game.annie.vx).toBe(0)
+    const { x } = game.annie
+    play(game, 0.5, keys({ left: true }))
+    expect(game.annie.x).toBeLessThan(x)
+    expect(game.annie.facing).toBe(-1)
+  })
+
+  test('stops at a tree from either side', () => {
+    const tree = { x: 700, width: 100, height: 80 }
+    const fromLeft = newGame(field({ trees: [tree] }))
+    play(fromLeft, 3, keys({ right: true }))
+    expect(fromLeft.annie.x).toBe(700 - HALF)
+
+    const fromRight = newGame(field({ trees: [tree], startX: 1100 }))
+    play(fromRight, 3, keys({ left: true }))
+    expect(fromRight.annie.x).toBe(800 + HALF)
+  })
+
+  test('stops at the edges of the park', () => {
+    const game = newGame(field())
+    play(game, 5, keys({ left: true }))
+    expect(game.annie.x).toBe(HALF)
+    play(game, 10, keys({ right: true }))
+    expect(game.annie.x).toBe(2000 - HALF)
+  })
+})
+
+describe('jumping', () => {
+  test('rises about 218, well above the tallest tree', () => {
+    expect(jumpHeight(1)).toBeCloseTo(218, 0)
+    expect(jumpHeight(1)).toBeGreaterThan(Math.max(...park.trees.map((tree) => tree.height)) + 50)
+  })
+
+  test('is lower when jump is let go early', () => {
+    expect(jumpHeight(0.05)).toBeLessThan(jumpHeight(1) / 2)
+    expect(jumpHeight(0.05)).toBeGreaterThan(30)
+  })
+
+  test('happens once for each press', () => {
+    const game = newGame(field())
+    play(game, 1.2, keys({ jump: true, jumpPressed: true }))
+    expect(game.annie.onGround).toBe(true)
+    expect(game.annie.y).toBe(GROUND_Y)
+  })
+
+  test('cannot start in the air, but a press just before landing counts', () => {
+    const game = newGame(field())
+    play(game, 0.6, keys({ jump: true, jumpPressed: true }))
+    play(game, 0.1, keys({ jump: true, jumpPressed: true }))
+    expect(game.annie.vy).toBeGreaterThan(0)
+    play(game, 0.18)
+    play(game, 0.12, keys({ jump: true, jumpPressed: true }))
+    expect(game.annie.vy).toBeLessThan(0)
+  })
+
+  test('clears the tallest tree, and can land on it', () => {
+    const height = Math.max(...park.trees.map((tree) => tree.height))
+    const tree = { x: 600, width: 100, height }
+
+    const over = newGame(field({ trees: [tree] }))
+    play(over, 1, keys({ right: true, jump: true, jumpPressed: true }))
+    play(over, 1, keys({ right: true }))
+    expect(over.annie.x).toBeGreaterThan(700 + HALF)
+
+    const onto = newGame(field({ trees: [tree] }))
+    play(onto, 0.45, keys({ right: true, jump: true, jumpPressed: true }))
+    play(onto, 1, keys({ jump: true }))
+    expect(onto.annie.onGround).toBe(true)
+    expect(onto.annie.y).toBe(GROUND_Y - height)
+  })
+})
+
+describe('bushes', () => {
+  test('stay within their stretch and cover all of it', () => {
+    for (const bush of park.bushes) {
+      const xs = Array.from({ length: 2000 }, (_, i) => bushX(bush, i * 0.01))
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(bush.from)
+      expect(Math.max(...xs)).toBeLessThanOrEqual(bush.to)
+      expect(Math.min(...xs)).toBeCloseTo(bush.from, 0)
+      expect(Math.max(...xs)).toBeCloseTo(bush.to, 0)
+    }
+  })
+
+  const bush = { from: 700, to: 700, width: 80, height: 54, period: 7 }
+
+  test.each([
+    { side: 'left', startX: 600, input: keys({ right: true }), away: -1 },
+    { side: 'right', startX: 880, input: keys({ left: true }), away: 1 },
+  ])('bounce Annie away to the $side, dizzy for a moment', ({ startX, input, away }) => {
+    const game = newGame(field({ bushes: [bush], startX }))
+    for (let i = 0; i < 240 && game.annie.dizzy === 0; i++) step(game, input)
+    expect(game.annie.dizzy).toBe(DIZZY_TIME)
+    const { x } = game.annie
+
+    // Still holding the key towards the bush, which does nothing while she is dizzy.
+    play(game, DIZZY_TIME - STEP, input)
+    expect(game.annie.dizzy).toBeGreaterThan(0)
+    expect((game.annie.x - x) * away).toBeGreaterThan(80)
+
+    play(game, 0.1, input)
+    expect(game.annie.dizzy).toBe(0)
+    // The keys work again: she is slowing down to turn back.
+    expect(game.annie.vx * away).toBeLessThan(100)
+  })
+
+  test('do not push Annie through a tree', () => {
+    const tree = { x: 560, width: 40, height: 100 }
+    const game = newGame(field({ trees: [tree], bushes: [bush], startX: 640 }))
+    play(game, 10, keys({ right: true }), () => {
+      expect(game.annie.x).toBeGreaterThanOrEqual(600 + HALF)
+    })
+  })
+})
+
+describe('balls', () => {
+  test('bounce between their floor and the top of their bounce', () => {
+    for (const ball of park.balls) {
+      const ys = Array.from({ length: 3000 }, (_, i) => ballY(ball, i * 0.002))
+      const rest = GROUND_Y - ball.floor - BALL_RADIUS
+      expect(Math.max(...ys)).toBeLessThanOrEqual(rest)
+      expect(Math.max(...ys)).toBeCloseTo(rest, -1)
+      expect(Math.min(...ys)).toBeCloseTo(rest - ball.bounce, 0)
+    }
+  })
+
+  test('are collected once, and stay collected', () => {
+    const game = newGame(field({ balls: [{ x: 700, floor: 0, bounce: 40 }, farBall] }))
+    expect(ballsLeft(game)).toBe(2)
+    play(game, 1.5, keys({ right: true }))
+    expect(game.collected).toEqual([true, false])
+    play(game, 1.5, keys({ left: true }))
+    expect(ballsLeft(game)).toBe(1)
+    expect(isComplete(game)).toBe(false)
+  })
+
+  test('complete the level when the last one is collected', () => {
+    const game = newGame(field({ balls: [{ x: 700, floor: 0, bounce: 40 }] }))
+    play(game, 1.5, keys({ right: true }))
+    expect(isComplete(game)).toBe(true)
+    expect(game.annie.vx).toBe(0)
+  })
+})
+
+/** Heads for the first ball left, jumping whatever is in the way. */
+function scriptedPlayer(game: Game, wasJumping: boolean): Input {
+  const { annie, level, time } = game
+  const ball = level.balls.find((_, index) => !game.collected[index])
+  if (!ball) return keys()
+  const distance = ball.x - annie.x
+  const direction = Math.sign(distance)
+  const front = annie.x + direction * HALF
+
+  const isClose = (left: number, right: number, reach: number) => {
+    const gap = direction > 0 ? left - front : front - right
+    return gap > -HALF && gap < reach
+  }
+  const treeAhead = level.trees.some(
+    (tree) => annie.y > GROUND_Y - tree.height && isClose(tree.x, tree.x + tree.width, 60),
+  )
+  const bushAhead = level.bushes.some((bush) => {
+    const left = bushX(bush, time)
+    return isClose(left, left + bush.width, 90)
+  })
+  const wantsJump = annie.onGround ? treeAhead || bushAhead : wasJumping
+  return {
+    left: distance < -4,
+    right: distance > 4,
+    jump: wantsJump,
+    jumpPressed: wantsJump && !wasJumping,
+  }
+}
+
+test('a scripted player finishes the park using only the controls', () => {
+  const game = newGame(park)
+  let input = keys()
+  while (!isComplete(game) && game.time < 120) {
+    // Letting go on landing means the next jump is a new press.
+    input = scriptedPlayer(game, input.jump && !game.annie.onGround)
+    step(game, input)
+  }
+  expect(ballsLeft(game)).toBe(0)
+  expect(game.time).toBeLessThan(60)
+})
