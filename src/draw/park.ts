@@ -1,6 +1,10 @@
 import type { Ball, Bush, Level, Tree } from '../game/level'
-import { BALL_RADIUS, GROUND_Y, ballY, bushX } from '../game/rules'
+import { BALL_RADIUS, GROUND_Y, ballY, bushX, groundY } from '../game/rules'
 import { FONT, VIEW_HEIGHT, VIEW_WIDTH, circle, ellipse, fluff, leaves, type Ctx } from './shapes'
+
+const BUSH_DARK = '#1f7a68'
+const BUSH_LIGHT = '#2f9880'
+const BERRY = '#f0567a'
 
 /** Sky, clouds and hills: further away, so they scroll more slowly than the park. */
 export function drawBackground(ctx: Ctx, cameraX: number, time: number): void {
@@ -25,18 +29,50 @@ export function drawBackground(ctx: Ctx, cameraX: number, time: number): void {
 }
 
 export function drawGround(ctx: Ctx, level: Level): void {
-  ctx.fillStyle = '#7cc466'
-  ctx.fillRect(0, GROUND_Y, level.width, VIEW_HEIGHT - GROUND_Y)
-  ctx.fillStyle = '#93d477'
-  ctx.fillRect(0, GROUND_Y, level.width, 9)
-  ctx.fillStyle = '#ecd9ae'
-  ctx.fillRect(0, GROUND_Y + 34, level.width, 26)
+  level.ground.forEach(({ from, height }, index) => {
+    const before = level.ground[index - 1]?.height ?? height
+    const next = level.ground[index + 1]
+    const width = (next?.from ?? level.width) - from
+    const top = GROUND_Y - height
+    // Only the corners that stick out are rounded.
+    const corners = [height > before ? 9 : 0, next && next.height < height ? 9 : 0, 0, 0]
+    const depth = VIEW_HEIGHT - top
 
+    ctx.fillStyle = '#b98a5c'
+    ctx.beginPath()
+    ctx.roundRect(from, top, width, depth, corners)
+    ctx.fill()
+
+    // Grass, hanging over the earth in tufts
+    ctx.fillStyle = '#7cc466'
+    ctx.beginPath()
+    ctx.roundRect(from, top, width, 24, corners)
+    const tufts = Math.round(width / 22)
+    const tuft = width / tufts
+    for (let i = 0; i < tufts; i++) {
+      const x = from + (i + 0.5) * tuft
+      ctx.moveTo(x + tuft / 2, top + 23)
+      ctx.ellipse(x, top + 23, tuft / 2, 6 + ((i * 7) % 5), 0, 0, Math.PI)
+    }
+    ctx.fill()
+    ctx.fillStyle = '#93d477'
+    ctx.beginPath()
+    ctx.roundRect(from, top, width, 8, corners)
+    ctx.fill()
+  })
+  drawFlowersAndStones(ctx, level)
+}
+
+function drawFlowersAndStones(ctx: Ctx, level: Level): void {
   const petals = ['#ffffff', '#f7b6d2', '#c9b6f7']
   for (let i = 0; i * 61 < level.width; i++) {
     // A fixed scatter that looks random.
-    const x = i * 61 + ((i * 37) % 29)
-    const y = GROUND_Y + (i % 2 === 0 ? 21 : 69) + ((i * 13) % 5)
+    const x = i * 61 + 12 + ((i * 37) % 29)
+    const top = groundY(level, x)
+    ellipse(ctx, x + 14, top + 50 + ((i * 17) % 22), 6 + (i % 3), 4, '#a37548')
+    // No flower half over the edge of a step
+    if (groundY(level, x - 6) !== groundY(level, x + 6)) continue
+    const y = top + 16 + ((i * 13) % 5)
     for (let petal = 0; petal < 5; petal++) {
       const angle = (petal / 5) * Math.PI * 2
       circle(ctx, x + Math.cos(angle) * 3, y + Math.sin(angle) * 3, 2.2, petals[i % 3]!)
@@ -46,36 +82,38 @@ export function drawGround(ctx: Ctx, level: Level): void {
 }
 
 /** A sign by the start with the controls on it. */
-export function drawSign(ctx: Ctx, x: number): void {
+export function drawSign(ctx: Ctx, level: Level, x: number): void {
+  const base = groundY(level, x)
   ctx.fillStyle = '#a87b4f'
-  ctx.fillRect(x - 78, GROUND_Y - 100, 9, 102)
-  ctx.fillRect(x + 69, GROUND_Y - 100, 9, 102)
+  ctx.fillRect(x - 78, base - 100, 9, 102)
+  ctx.fillRect(x + 69, base - 100, 9, 102)
   ctx.fillStyle = '#d9ae78'
   ctx.beginPath()
-  ctx.roundRect(x - 100, GROUND_Y - 160, 200, 80, 10)
+  ctx.roundRect(x - 100, base - 160, 200, 80, 10)
   ctx.fill()
   ctx.fillStyle = '#4a2f1b'
   ctx.font = `bold 17px ${FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('← →  or  A D  to run', x, GROUND_Y - 134)
-  ctx.fillText('Space to jump', x, GROUND_Y - 106)
+  ctx.fillText('← →  or  A D  to run', x, base - 134)
+  ctx.fillText('Space to jump', x, base - 106)
 }
 
-export function drawTree(ctx: Ctx, tree: Tree): void {
+export function drawTree(ctx: Ctx, level: Level, tree: Tree): void {
   const { x, width, height } = tree
   const middle = x + width / 2
-  const top = GROUND_Y - height
+  const base = groundY(level, x)
+  const top = base - height
   const canopy = height * 0.72
 
-  ellipse(ctx, middle, GROUND_Y + 4, width * 0.45, 6, '#4f9a4766')
+  ellipse(ctx, middle, base + 4, width * 0.45, 6, '#4f9a4766')
   ctx.fillStyle = '#8b6242'
   ctx.beginPath()
-  ctx.moveTo(middle - 11, GROUND_Y - height * 0.5)
-  ctx.lineTo(middle + 11, GROUND_Y - height * 0.5)
-  ctx.quadraticCurveTo(middle + 10, GROUND_Y - 6, middle + 19, GROUND_Y + 4)
-  ctx.lineTo(middle - 19, GROUND_Y + 4)
-  ctx.quadraticCurveTo(middle - 10, GROUND_Y - 6, middle - 11, GROUND_Y - height * 0.5)
+  ctx.moveTo(middle - 11, base - height * 0.5)
+  ctx.lineTo(middle + 11, base - height * 0.5)
+  ctx.quadraticCurveTo(middle + 10, base - 6, middle + 19, base + 4)
+  ctx.lineTo(middle - 19, base + 4)
+  ctx.quadraticCurveTo(middle - 10, base - 6, middle - 11, base - height * 0.5)
   ctx.fill()
 
   leaves(ctx, x, top, width, canopy, 14, '#3f8f4f')
@@ -84,33 +122,73 @@ export function drawTree(ctx: Ctx, tree: Tree): void {
 }
 
 /** Bushes have eyes, to tell them apart from the trees: these ones move. */
-export function drawBush(ctx: Ctx, bush: Bush, time: number): void {
+export function drawBush(ctx: Ctx, level: Level, bush: Bush, time: number): void {
   const x = bushX(bush, time)
   const { width, height } = bush
   const middle = x + width / 2
   const heading = Math.sin((2 * Math.PI * time) / bush.period) >= 0 ? 1 : -1
-  const top = GROUND_Y - height
+  const base = groundY(level, bush.from)
+  const top = base - height
 
-  ellipse(ctx, middle, GROUND_Y + 3, width * 0.5, 6, '#4f9a4766')
+  ellipse(ctx, middle, base + 3, width * 0.5, 6, '#4f9a4766')
   for (const side of [-1, 1]) {
     const lift = Math.max(0, Math.sin(x * 0.18 + (side > 0 ? Math.PI : 0))) * 4
-    ellipse(ctx, middle + side * 17 + heading * 3, GROUND_Y - 2 - lift, 10, 5, '#7a5233')
+    ellipse(ctx, middle + side * 17 + heading * 3, base - 2 - lift, 10, 5, '#7a5233')
   }
-  leaves(ctx, x, top, width, height - 4, 13, '#1f7a68')
-  leaves(ctx, x + 6, top + 3, width - 18, height - 20, 10, '#2f9880')
+  leaves(ctx, x, top, width, height - 4, 13, BUSH_DARK)
+  leaves(ctx, x + 6, top + 3, width - 18, height - 20, 10, BUSH_LIGHT)
 
   for (const side of [-1, 1]) {
     const eyeX = middle + side * 11 + heading * 5
     circle(ctx, eyeX, top + 23, 7.5, '#fff')
     circle(ctx, eyeX + heading * 2.5, top + 24, 3.6, '#22342f')
   }
-  circle(ctx, x + 15, top + 36, 3.2, '#f0567a')
-  circle(ctx, x + width - 14, top + 34, 3.2, '#f0567a')
+  circle(ctx, x + 15, top + 36, 3.2, BERRY)
+  circle(ctx, x + width - 14, top + 34, 3.2, BERRY)
 }
 
-export function drawBall(ctx: Ctx, ball: Ball, time: number): void {
-  const y = ballY(ball, time)
-  const floor = GROUND_Y - ball.floor
+/** What is left of a crushed bush: it collapses, and leaves fly up and settle around it. */
+export function drawLeafPile(
+  ctx: Ctx,
+  level: Level,
+  bush: Bush,
+  crushedAt: number,
+  time: number,
+): void {
+  const middle = bushX(bush, crushedAt) + bush.width / 2
+  const base = groundY(level, bush.from)
+  const since = Math.max(0, time - crushedAt)
+  const collapse = Math.min(1, since / 0.18)
+  const pile = 18 + (bush.height - 18) * (1 - collapse)
+  const colours = [BUSH_LIGHT, '#49b394', BUSH_DARK, '#6cc7a4']
+
+  // The heap, highest in the middle
+  for (let i = 0; i < 44; i++) {
+    const across = ((i * 29) % 44) / 43 - 0.5
+    const top = pile * (1 - 4 * across * across)
+    const y = base - 2 - top * (((i * 17) % 11) / 10)
+    leaf(ctx, middle + across * bush.width * 1.15, y, i * 1.9, colours[i % 4]!)
+  }
+  circle(ctx, middle - 17, base - 9, 3.2, BERRY)
+  circle(ctx, middle + 21, base - 6, 3.2, BERRY)
+
+  for (let i = 0; i < 16; i++) {
+    const across = (i / 15) * 2 - 1
+    const flight = 0.6 + ((i * 7) % 5) * 0.12
+    const done = Math.min(1, since / flight)
+    const x = middle + across * (bush.width * 0.4 + 42 * done)
+    const y = base - 3 - (55 + ((i * 23) % 40)) * 4 * done * (1 - done) - 20 * (1 - done)
+    leaf(ctx, x, y, i * 2.3 + done * 7, colours[i % 4]!)
+  }
+}
+
+function leaf(ctx: Ctx, x: number, y: number, turn: number, fill: string): void {
+  ellipse(ctx, x, y, 7.5, 3.8, fill, turn)
+}
+
+export function drawBall(ctx: Ctx, level: Level, ball: Ball, time: number): void {
+  const y = ballY(level, ball, time)
+  const floor = groundY(level, ball.x) - ball.floor
   const height = floor - BALL_RADIUS - y
   const shadow = 1 - Math.min(0.6, height / 200)
   ellipse(ctx, ball.x, floor + 3, 14 * shadow, 4 * shadow, '#2d5f2c55')

@@ -10,8 +10,10 @@ import {
   ballY,
   ballsLeft,
   bushX,
+  groundY,
   isComplete,
   newGame,
+  solids,
   step,
   type Game,
   type Input,
@@ -22,7 +24,7 @@ const HALF = ANNIE_WIDTH / 2
 const farBall = { x: 1000, floor: 1000, bounce: 50 }
 
 function field(parts: Partial<Level> = {}): Level {
-  return { width: 2000, startX: 500, trees: [], bushes: [], balls: [farBall], ...parts }
+  return { width: 2000, startX: 500, ground: [{ from: 0, height: 0 }], trees: [], bushes: [], balls: [farBall], ...parts }
 }
 
 function keys(held: Partial<Input> = {}): Input {
@@ -125,6 +127,39 @@ describe('jumping', () => {
   })
 })
 
+describe('ground at different heights', () => {
+  const ground = [
+    { from: 0, height: 0 },
+    { from: 700, height: 60 },
+    { from: 1100, height: 20 },
+  ]
+
+  test('blocks Annie at a step up, until she jumps it', () => {
+    const game = newGame(field({ ground }))
+    play(game, 2, keys({ right: true }))
+    expect(game.annie.x).toBe(700 - HALF)
+    play(game, 1, keys({ right: true, jump: true, jumpPressed: true }))
+    expect(game.annie.x).toBeGreaterThan(700)
+    expect(game.annie.y).toBe(GROUND_Y - 60)
+  })
+
+  test('lets her run off a step down', () => {
+    const game = newGame(field({ ground, startX: 900 }))
+    game.annie.y = GROUND_Y - 60
+    play(game, 2, keys({ right: true }))
+    expect(game.annie.x).toBeGreaterThan(1200)
+    expect(game.annie.y).toBe(GROUND_Y - 20)
+  })
+
+  test('lifts what stands on it', () => {
+    const tree = { x: 800, width: 100, height: 80 }
+    const game = newGame(field({ ground, trees: [tree], startX: 850 }))
+    game.annie.y = 100
+    play(game, 1)
+    expect(game.annie.y).toBe(GROUND_Y - 60 - 80)
+  })
+})
+
 describe('bushes', () => {
   test('stay within their stretch and cover all of it', () => {
     for (const bush of park.bushes) {
@@ -158,6 +193,30 @@ describe('bushes', () => {
     expect(game.annie.vx * away).toBeLessThan(100)
   })
 
+  test('are crushed when Annie lands on top, once, and are harmless after that', () => {
+    const game = newGame(field({ bushes: [bush], startX: 740 }))
+    game.annie.y = GROUND_Y - 200
+    play(game, 0.5)
+    const crushedAt = game.crushedAt[0]
+    expect(crushedAt).toBeGreaterThan(0)
+    expect(game.annie.dizzy).toBe(0)
+
+    let dizzy = 0
+    const watch = () => (dizzy = Math.max(dizzy, game.annie.dizzy))
+    play(game, 1, keys(), watch)
+    play(game, 1, keys({ right: true }), watch)
+    play(game, 2, keys({ left: true }), watch)
+    expect(dizzy).toBe(0)
+    expect(game.crushedAt[0]).toBe(crushedAt)
+  })
+
+  test('are not crushed from the side', () => {
+    const game = newGame(field({ bushes: [bush], startX: 600 }))
+    play(game, 0.5, keys({ right: true }))
+    expect(game.crushedAt).toEqual([null])
+    expect(game.annie.dizzy).toBeGreaterThan(0)
+  })
+
   test('do not push Annie through a tree', () => {
     const tree = { x: 560, width: 40, height: 100 }
     const game = newGame(field({ trees: [tree], bushes: [bush], startX: 640 }))
@@ -170,8 +229,8 @@ describe('bushes', () => {
 describe('balls', () => {
   test('bounce between their floor and the top of their bounce', () => {
     for (const ball of park.balls) {
-      const ys = Array.from({ length: 3000 }, (_, i) => ballY(ball, i * 0.002))
-      const rest = GROUND_Y - ball.floor - BALL_RADIUS
+      const ys = Array.from({ length: 3000 }, (_, i) => ballY(park, ball, i * 0.002))
+      const rest = groundY(park, ball.x) - ball.floor - BALL_RADIUS
       expect(Math.max(...ys)).toBeLessThanOrEqual(rest)
       expect(Math.max(...ys)).toBeCloseTo(rest, -1)
       expect(Math.min(...ys)).toBeCloseTo(rest - ball.bounce, 0)
@@ -209,14 +268,15 @@ function scriptedPlayer(game: Game, wasJumping: boolean): Input {
     const gap = direction > 0 ? left - front : front - right
     return gap > -HALF && gap < reach
   }
-  const treeAhead = level.trees.some(
-    (tree) => annie.y > GROUND_Y - tree.height && isClose(tree.x, tree.x + tree.width, 60),
+  const blockAhead = solids(level).some(
+    (block) => annie.y > block.top && isClose(block.left, block.right, 60),
   )
-  const bushAhead = level.bushes.some((bush) => {
+  const bushAhead = level.bushes.some((bush, index) => {
+    if (game.crushedAt[index] !== null) return false
     const left = bushX(bush, time)
     return isClose(left, left + bush.width, 90)
   })
-  const wantsJump = annie.onGround ? treeAhead || bushAhead : wasJumping
+  const wantsJump = annie.onGround ? blockAhead || bushAhead : wasJumping
   return {
     left: distance < -4,
     right: distance > 4,

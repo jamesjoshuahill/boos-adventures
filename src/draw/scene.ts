@@ -1,7 +1,7 @@
 import { STEP, type Game } from '../game/rules'
 import { drawAnnie } from './annie'
 import { drawCounter } from './counter'
-import { drawBackground, drawBall, drawBush, drawGround, drawSign, drawTree } from './park'
+import { drawBackground, drawBall, drawBush, drawGround, drawLeafPile, drawSign, drawTree } from './park'
 import { VIEW_WIDTH, type Ctx } from './shapes'
 
 /**
@@ -20,11 +20,15 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
   ctx.save()
   ctx.translate(-cameraX, 0)
   drawGround(ctx, level)
-  drawSign(ctx, level.startX + 190)
-  for (const tree of level.trees) drawTree(ctx, tree)
-  for (const bush of level.bushes) drawBush(ctx, bush, time)
+  drawSign(ctx, level, level.startX + 190)
+  for (const tree of level.trees) drawTree(ctx, level, tree)
+  level.bushes.forEach((bush, index) => {
+    const crushedAt = game.crushedAt[index] ?? null
+    if (crushedAt === null) drawBush(ctx, level, bush, time)
+    else drawLeafPile(ctx, level, bush, crushedAt, time)
+  })
   level.balls.forEach((ball, index) => {
-    if (!game.collected[index]) drawBall(ctx, ball, time)
+    if (!game.collected[index]) drawBall(ctx, level, ball, time)
   })
   drawAnnie(ctx, game, x, y, time)
   ctx.restore()

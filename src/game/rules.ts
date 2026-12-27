@@ -4,6 +4,7 @@
 import type { Ball, Bush, Level, Tree } from './level'
 
 export const STEP = 1 / 120
+/** The lowest ground. */
 export const GROUND_Y = 460
 
 export const ANNIE_WIDTH = 64
@@ -23,6 +24,10 @@ const JUMP_MEMORY = 0.1
 export const DIZZY_TIME = 0.4
 const BOUNCE_AWAY_SPEED = 300
 const BOUNCE_UP_SPEED = 420
+/** The little hop off a bush she has crushed. */
+const CRUSH_HOP_SPEED = 360
+/** Her feet may be this far below the top of a bush and still land on it. */
+const CRUSH_MARGIN = 10
 const BALL_GRAVITY = 900
 
 export interface Input {
@@ -60,9 +65,11 @@ export interface Game {
   annie: Annie
   /** One for each ball of the level. */
   collected: boolean[]
+  /** One for each bush of the level: when Annie crushed it, or null while it is whole. */
+  crushedAt: (number | null)[]
 }
 
-interface Box {
+export interface Box {
   left: number
   right: number
   top: number
@@ -87,6 +94,7 @@ export function newGame(level: Level): Game {
       dizzy: 0,
     },
     collected: level.balls.map(() => false),
+    crushedAt: level.bushes.map(() => null),
   }
 }
 
@@ -98,18 +106,45 @@ export function isComplete(game: Game): boolean {
   return ballsLeft(game) === 0
 }
 
-/** Left edge of a bush. It slows down as it turns round. */
+/** The ground at a point along the level. */
+export function groundY(level: Level, x: number): number {
+  const ground = level.ground.findLast(({ from }) => from <= x)
+  return GROUND_Y - (ground?.height ?? 0)
+}
+
+/** Everything that blocks Annie: the ground, and the trees on it. All of it reaches down for ever. */
+export function solids(level: Level): Box[] {
+  const ground = level.ground.map(({ from, height }, index) => ({
+    left: from,
+    right: level.ground[index + 1]?.from ?? level.width,
+    top: GROUND_Y - height,
+    bottom: Infinity,
+  }))
+  const trees = level.trees.map((tree) => ({
+    left: tree.x,
+    right: tree.x + tree.width,
+    top: treeTop(level, tree),
+    bottom: Infinity,
+  }))
+  return [...ground, ...trees]
+}
+
+export function treeTop(level: Level, tree: Tree): number {
+  return groundY(level, tree.x) - tree.height
+}
+
+/** Left edge of a whole bush. It slows down as it turns round. */
 export function bushX(bush: Bush, time: number): number {
   const along = (1 - Math.cos((2 * Math.PI * time) / bush.period)) / 2
   return bush.from + (bush.to - bush.from) * along
 }
 
 /** Middle of a ball. */
-export function ballY(ball: Ball, time: number): number {
+export function ballY(level: Level, ball: Ball, time: number): number {
   const period = 2 * Math.sqrt((2 * ball.bounce) / BALL_GRAVITY)
   // Starting each ball at a different point keeps them from bouncing in step.
   const phase = (time / period + ball.x * 0.0137) % 1
-  return GROUND_Y - ball.floor - BALL_RADIUS - ball.bounce * 4 * phase * (1 - phase)
+  return groundY(level, ball.x) - ball.floor - BALL_RADIUS - ball.bounce * 4 * phase * (1 - phase)
 }
 
 /** Advances the game by one STEP. */
@@ -128,11 +163,12 @@ export function step(game: Game, input: Input): void {
     run(annie, direction)
     if (!finished) jump(annie, input.jump)
   }
-  moveAcross(annie, level)
-  moveUpOrDown(annie, level.trees)
+  const blocks = solids(level)
+  moveAcross(annie, blocks, level.width)
+  moveUpOrDown(annie, blocks)
 
   if (finished) return
-  if (annie.dizzy === 0) bounceOffBushes(game)
+  meetBushes(game)
   collectBalls(game)
 }
 
@@ -155,34 +191,31 @@ function jump(annie: Annie, held: boolean): void {
   }
 }
 
-function moveAcross(annie: Annie, level: Level): void {
+function moveAcross(annie: Annie, blocks: Box[], levelWidth: number): void {
   annie.x += annie.vx * STEP
-  for (const tree of level.trees) {
-    const box = treeBox(tree)
+  for (const box of blocks) {
     if (!overlap(annieBox(annie), box)) continue
     const fromLeft = annie.previousX < (box.left + box.right) / 2
     annie.x = fromLeft ? box.left - ANNIE_WIDTH / 2 : box.right + ANNIE_WIDTH / 2
     annie.vx = 0
   }
-  const inside = Math.max(ANNIE_WIDTH / 2, Math.min(level.width - ANNIE_WIDTH / 2, annie.x))
+  const inside = Math.max(ANNIE_WIDTH / 2, Math.min(levelWidth - ANNIE_WIDTH / 2, annie.x))
   if (inside !== annie.x) {
     annie.x = inside
     annie.vx = 0
   }
 }
 
-function moveUpOrDown(annie: Annie, trees: Tree[]): void {
+function moveUpOrDown(annie: Annie, blocks: Box[]): void {
   annie.y += annie.vy * STEP + (GRAVITY * STEP * STEP) / 2
   annie.vy += GRAVITY * STEP
   annie.onGround = false
   if (annie.vy >= 0) annie.jumping = false
 
-  // Trees reach the ground, so she can only ever meet one from above here.
-  for (const tree of trees) {
-    const box = treeBox(tree)
+  // Nothing hangs in the air, so she can only ever meet a block from above here.
+  for (const box of blocks) {
     if (overlap(annieBox(annie), box)) land(annie, box.top)
   }
-  if (annie.y >= GROUND_Y) land(annie, GROUND_Y)
 }
 
 function land(annie: Annie, y: number): void {
@@ -192,12 +225,22 @@ function land(annie: Annie, y: number): void {
   annie.jumping = false
 }
 
-function bounceOffBushes(game: Game): void {
+/** Landing on a bush crushes it. Touching it any other way bounces her away. */
+function meetBushes(game: Game): void {
   const { annie, level, time } = game
-  for (const bush of level.bushes) {
+  for (const [index, bush] of level.bushes.entries()) {
+    if (game.crushedAt[index] !== null) continue
     const left = bushX(bush, time)
-    const box = { left, right: left + bush.width, top: GROUND_Y - bush.height, bottom: GROUND_Y }
+    const bottom = groundY(level, bush.from)
+    const box = { left, right: left + bush.width, top: bottom - bush.height, bottom }
     if (!overlap(annieBox(annie), box)) continue
+
+    if (annie.vy > 0 && annie.previousY <= box.top + CRUSH_MARGIN) {
+      game.crushedAt[index] = time
+      annie.vy = -CRUSH_HOP_SPEED
+      return
+    }
+    if (annie.dizzy > 0) continue
     annie.vx = annie.x < left + bush.width / 2 ? -BOUNCE_AWAY_SPEED : BOUNCE_AWAY_SPEED
     annie.vy = -BOUNCE_UP_SPEED
     annie.onGround = false
@@ -212,7 +255,7 @@ function collectBalls(game: Game): void {
   const box = annieBox(game.annie)
   game.level.balls.forEach((ball, index) => {
     if (game.collected[index]) return
-    const y = ballY(ball, game.time)
+    const y = ballY(game.level, ball, game.time)
     const dx = ball.x - Math.max(box.left, Math.min(box.right, ball.x))
     const dy = y - Math.max(box.top, Math.min(box.bottom, y))
     if (Math.hypot(dx, dy) < BALL_RADIUS) game.collected[index] = true
@@ -226,10 +269,6 @@ function annieBox(annie: Annie): Box {
     top: annie.y - ANNIE_HEIGHT,
     bottom: annie.y,
   }
-}
-
-function treeBox(tree: Tree): Box {
-  return { left: tree.x, right: tree.x + tree.width, top: GROUND_Y - tree.height, bottom: GROUND_Y }
 }
 
 function overlap(a: Box, b: Box): boolean {

@@ -1,8 +1,8 @@
 # The Boo's Adventures
 
 A 2D platform game for a desktop browser. You are Annie, nickname The Boo, a very fluffy brown dog
-who loves orange, bouncy balls. Jump the trees and the moving bushes, and collect every ball in the
-park.
+who loves orange, bouncy balls. Jump the trees, crush the moving bushes by landing on
+them, and collect every ball in the park.
 
 ## Controls
 

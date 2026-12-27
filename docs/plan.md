@@ -1,6 +1,6 @@
 # Plan: first playable version
 
-Status: built, and waiting to be played. The numbers below are still to be tuned.
+Status: built, and changed after the first play. The numbers below are still to be tuned.
 
 The Boo's Adventures is a 2D platform game for a desktop browser. You play Annie, nickname The Boo, a very fluffy brown dog who loves orange, bouncy balls. The first level is in a park: jump the trees and the moving bushes, and collect every ball.
 
@@ -13,19 +13,21 @@ The Boo's Adventures is a 2D platform game for a desktop browser. You play Annie
 | Art | Drawn in code, soft cartoon style | No outside assets. |
 | Controls | Left/right arrows or A/D to run; Space, up arrow or W to jump; R to restart | Letting go of jump early gives a lower hop. |
 | Touching a tree | Solid: it blocks Annie, but she can stand on top | Forgiving, and balls can bounce on treetops. |
-| Touching a bush | Annie is bounced away and is dizzy for 0.4 seconds | No lives and no game over. |
+| Touching a bush | From the side, Annie is bounced away and is dizzy for 0.4 seconds | No lives and no game over. |
+| Landing on a bush | It is crushed into a pile of leaves, harmless until a restart | Asked for after the first play. |
 | Finishing | Collecting the last ball completes the level | A counter shows how many are left. |
 | Sound | None in this version | Keeps it small. |
 
 ## The level
 
-The park is about four screens wide and scrolls with Annie. Sizes are in pixels, in a 960 by 540 view.
+The park is about six screens wide and scrolls with Annie. Sizes are in pixels, in a 960 by 540 view.
 
-- **Trees:** six, from 80 to 130 high. Two stand close together, with a ball between them.
+- **Ground:** seven stretches at different heights, up to 100 above the lowest. Steps between them block Annie until she jumps, and she can run off a step down.
+- **Trees:** six, from 80 to 130 high, more than 500 apart.
 - **Bushes:** three, about 52 to 56 high, each sliding over its own stretch of 250 to 300 and back in 7 to 8 seconds.
 - **Balls:** ten. Seven bounce on the ground and three on treetops. All are past the first tree, so Annie has to jump to get any of them.
 - **Jump:** Annie's feet rise about 218, well above the tallest tree at 130. She runs at 320 a second.
-- **Room to land:** the stretch a bush covers always stops more than Annie's width short of a tree, so she can't be trapped.
+- **Room to land:** the stretch a bush covers always stops more than Annie's width short of a tree or a change in the ground, so she can't be trapped.
 
 These numbers are starting points, to be tuned once the game has been played.
 
@@ -53,7 +55,8 @@ Unit tests will cover:
 
 - running, stopping at trees and at the edges of the park
 - a jump clearing the tallest tree
-- bushes staying within their stretch, and bouncing Annie away
+- steps in the ground
+- bushes staying within their stretch, bouncing Annie away, and being crushed
 - balls bouncing, and being collected once
 - the last ball completing the level
 - every ball being reachable: a scripted player finishes the whole level using only the normal controls
