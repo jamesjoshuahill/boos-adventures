@@ -4,6 +4,8 @@ A 2D platform game for a desktop browser. You are Annie, nickname The Boo, a ver
 who loves orange, bouncy balls. Jump the trees, crush the moving bushes by landing on
 them, and collect every ball in the park.
 
+[Play it online](https://jamesjoshuahill.github.io/boos-adventures/). It needs a keyboard.
+
 ## Controls
 
 | Keys | |
@@ -25,3 +27,5 @@ Then open http://localhost:5174.
 
 `npm test` runs the tests, `npm run typecheck` checks the types and `npm run build` makes a build in
 `dist`.
+
+Pushes to `main` publish the site to GitHub Pages if the typecheck, tests and build pass.
