@@ -1,6 +1,4 @@
-// The sound effects, made from tones and noise.
-
-import { barkSamples } from './bark'
+// The sound effects: a recording of Annie's bark, and the rest made from tones and noise.
 
 let noise: AudioBuffer | null = null
 
@@ -29,24 +27,21 @@ function filter(
   return node
 }
 
-let barks: AudioBuffer[] = []
+let bark: AudioBuffer | null = null
 
-/** Works out a few different barks ahead of time, because doing it mid-game could make it stutter. */
-export function prepareWoofs(audio: BaseAudioContext): void {
-  barks = [0.94, 1, 1.03, 1.08].map((pitch) => {
-    const samples = barkSamples(audio.sampleRate, pitch)
-    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
-    buffer.copyToChannel(samples, 0)
-    return buffer
-  })
+/** Fetches the recording of Annie, ahead of the first ball. Until it is here, she is silent. */
+export async function loadWoof(audio: BaseAudioContext): Promise<void> {
+  const response = await fetch(new URL('./woof.wav', import.meta.url))
+  if (!response.ok) throw new Error(`The woof didn't load: ${response.status}`)
+  bark = await audio.decodeAudioData(await response.arrayBuffer())
 }
 
-/** A small dog's bark, a little different each time. */
+/** Annie's own bark, a touch higher or lower each time. */
 export function woof(audio: BaseAudioContext, output: AudioNode): void {
-  if (barks.length === 0) prepareWoofs(audio)
+  if (!bark) return
   const source = audio.createBufferSource()
-  source.buffer = barks[Math.floor(Math.random() * barks.length)]!
-  source.playbackRate.value = 0.98 + Math.random() * 0.04
+  source.buffer = bark
+  source.playbackRate.value = 0.98 + Math.random() * 0.06
   source.connect(output)
   source.start()
 }
