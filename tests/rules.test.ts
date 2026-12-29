@@ -13,7 +13,7 @@ import {
   groundY,
   isComplete,
   newGame,
-  rollingWaves,
+  walkingCrabs,
   solids,
   step,
   type Game,
@@ -35,7 +35,7 @@ function field(parts: Partial<Level> = {}): Level {
     trees: [],
     rocks: [],
     bushes: [],
-    waves: null,
+    crabs: null,
     balls: [farBall],
     ...parts,
   }
@@ -269,9 +269,9 @@ describe('balls', () => {
   })
 })
 
-describe('waves', () => {
-  /** One wave at a time, far apart. */
-  const waves = { from: 1600, to: 0, speed: 190, every: 100, width: 64, height: 44 }
+describe('crabs', () => {
+  /** One crab at a time, far apart. */
+  const crabs = { from: 1600, to: 0, speed: 190, every: 100, width: 64, height: 44 }
 
   test.each([
     { how: 'standing still', input: {}, reach: 10 },
@@ -279,26 +279,26 @@ describe('waves', () => {
     { how: 'running at it, late', input: { right: true }, reach: 40 },
     { how: 'running at it, early', input: { right: true }, reach: 300 },
   ])('can be jumped $how', ({ input, reach }) => {
-    const game = newGame(field({ waves }))
+    const game = newGame(field({ crabs }))
     let jumping = false
     for (let i = 0; i < 840; i++) {
-      const wave = rollingWaves(game)[0]!
-      const jumpPressed: boolean = !jumping && wave.x - (game.annie.x + HALF) < reach
+      const crab = walkingCrabs(game)[0]!
+      const jumpPressed: boolean = !jumping && crab.x - (game.annie.x + HALF) < reach
       jumping ||= jumpPressed
       step(game, keys({ ...input, jump: jumping, jumpPressed }))
     }
     expect(jumping).toBe(true)
-    expect(rollingWaves(game)[0]!.x + waves.width).toBeLessThan(game.annie.x - HALF)
-    expect(game.brokenWaves).toEqual([])
+    expect(walkingCrabs(game)[0]!.x + crabs.width).toBeLessThan(game.annie.x - HALF)
+    expect(game.buriedCrabs).toEqual([])
   })
 
-  test('knock Annie back, dizzy, and break', () => {
-    const game = newGame(field({ waves }))
+  test('knock Annie back, dizzy, and dig themselves in', () => {
+    const game = newGame(field({ crabs }))
     for (let i = 0; i < 2000 && game.annie.dizzy === 0; i++) step(game, keys())
     expect(game.annie.dizzy).toBe(DIZZY_TIME)
     expect(game.events).toEqual(['bump'])
-    expect(game.brokenWaves).toHaveLength(1)
-    expect(rollingWaves(game)).toEqual([])
+    expect(game.buriedCrabs).toHaveLength(1)
+    expect(walkingCrabs(game)).toEqual([])
     play(game, DIZZY_TIME)
     expect(game.annie.x).toBeLessThan(500 - 80)
   })
@@ -306,7 +306,7 @@ describe('waves', () => {
   test('catch her only once when there is a rock behind her', () => {
     const rock = { x: 350, width: 100, height: 80 }
     const events: GameEvent[] = []
-    const game = newGame(field({ waves, rocks: [rock] }))
+    const game = newGame(field({ crabs, rocks: [rock] }))
     play(game, 10, keys(), () => events.push(...game.events))
     expect(events).toEqual(['bump'])
     expect(game.annie.x).toBeGreaterThanOrEqual(450 + HALF)
@@ -314,11 +314,11 @@ describe('waves', () => {
 
   test('pass under her while she stands on a rock', () => {
     const rock = { x: 450, width: 100, height: 70 }
-    const game = newGame(field({ waves, rocks: [rock] }))
+    const game = newGame(field({ crabs, rocks: [rock] }))
     game.annie.y = GROUND_Y - 70
     play(game, 7.5)
-    expect(rollingWaves(game)[0]!.x).toBeLessThan(400)
-    expect(game.brokenWaves).toEqual([])
+    expect(walkingCrabs(game)[0]!.x).toBeLessThan(400)
+    expect(game.buriedCrabs).toEqual([])
     expect(game.annie.y).toBe(GROUND_Y - 70)
   })
 })
@@ -380,10 +380,10 @@ function scriptedPlayer(game: Game, wasJumping: boolean): Input {
     const left = bushX(bush, time)
     return isClose(left, left + bush.width, 90)
   })
-  const waveAhead = rollingWaves(game).some(
-    ({ x, height }) => height > 5 && isClose(x, x + (level.waves?.width ?? 0), 150),
+  const crabAhead = walkingCrabs(game).some(
+    ({ x, height }) => height > 5 && isClose(x, x + (level.crabs?.width ?? 0), 150),
   )
-  const wantsJump = annie.onGround ? blockAhead || bushAhead || waveAhead : wasJumping
+  const wantsJump = annie.onGround ? blockAhead || bushAhead || crabAhead : wasJumping
   return {
     left: distance < -4,
     right: distance > 4,

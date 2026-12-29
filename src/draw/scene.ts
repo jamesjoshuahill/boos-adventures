@@ -1,13 +1,13 @@
 import type { Level } from '../game/level'
-import { STEP, rollingWaves, type Game } from '../game/rules'
+import { STEP, walkingCrabs, type Game } from '../game/rules'
 import { drawAnnie } from './annie'
 import {
   drawBeachBackground,
-  drawBrokenWave,
+  drawBuriedCrab,
   drawRock,
   drawSand,
   drawShallows,
-  drawWave,
+  drawCrab,
 } from './beach'
 import { drawCounter } from './counter'
 import { drawBackground, drawBall, drawBush, drawGround, drawLeafPile, drawSign, drawTree } from './park'
@@ -40,10 +40,9 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
     if (!game.collected[index]) drawBall(ctx, level, ball, time)
   })
   drawAnnie(ctx, game, x, y, time)
-  if (level.waves) {
-    const { width } = level.waves
-    for (const wave of rollingWaves(game, time)) drawWave(ctx, level, wave, width, time)
-    for (const wave of game.brokenWaves) drawBrokenWave(ctx, level, wave, width, time)
+  if (level.crabs) {
+    for (const crab of walkingCrabs(game, time)) drawCrab(ctx, level, crab, level.crabs, time)
+    for (const crab of game.buriedCrabs) drawBuriedCrab(ctx, level, crab, level.crabs, time)
     drawShallows(ctx, level, time)
   }
   ctx.restore()

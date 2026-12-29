@@ -1,5 +1,7 @@
 // The sound effects, made from tones and noise.
 
+import { barkSamples } from './bark'
+
 let noise: AudioBuffer | null = null
 
 /** A second of hiss, made once. */
@@ -27,47 +29,26 @@ function filter(
   return node
 }
 
-/** A small dog's bark: a buzz that jumps up and falls, through a mouth that opens and shuts. */
+let barks: AudioBuffer[] = []
+
+/** Works out a few different barks ahead of time, because doing it mid-game could make it stutter. */
+export function prepareWoofs(audio: BaseAudioContext): void {
+  barks = [0.94, 1, 1.03, 1.08].map((pitch) => {
+    const samples = barkSamples(audio.sampleRate, pitch)
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
+    buffer.copyToChannel(samples, 0)
+    return buffer
+  })
+}
+
+/** A small dog's bark, a little different each time. */
 export function woof(audio: BaseAudioContext, output: AudioNode): void {
-  const at = audio.currentTime
-  const pitch = 0.92 + Math.random() * 0.16
-  const length = 0.2
-
-  const throat = audio.createOscillator()
-  throat.type = 'sawtooth'
-  throat.frequency.setValueAtTime(260 * pitch, at)
-  throat.frequency.exponentialRampToValueAtTime(520 * pitch, at + 0.045)
-  throat.frequency.exponentialRampToValueAtTime(190 * pitch, at + length)
-
-  const breath = hiss(audio)
-  const breathGain = audio.createGain()
-  breathGain.gain.value = 0.35
-
-  const shape = audio.createGain()
-  shape.gain.setValueAtTime(0, at)
-  shape.gain.linearRampToValueAtTime(1, at + 0.018)
-  shape.gain.setValueAtTime(1, at + 0.07)
-  shape.gain.exponentialRampToValueAtTime(0.001, at + length)
-
-  // The two loudest bands of an "oo" that opens to "ah" and closes again.
-  for (const [low, high, volume] of [[420, 900, 1.1], [1100, 1900, 0.5]] as const) {
-    const mouth = filter(audio, 'bandpass', low, 2.5)
-    mouth.frequency.setValueAtTime(low * pitch, at)
-    mouth.frequency.exponentialRampToValueAtTime(high * pitch, at + 0.06)
-    mouth.frequency.exponentialRampToValueAtTime(low * pitch, at + length)
-    const gain = audio.createGain()
-    gain.gain.value = volume
-    throat.connect(mouth)
-    breathGain.connect(mouth)
-    mouth.connect(gain).connect(shape)
-  }
-  breath.connect(breathGain)
-  shape.connect(output)
-
-  throat.start(at)
-  throat.stop(at + length)
-  breath.start(at)
-  breath.stop(at + length)
+  if (barks.length === 0) prepareWoofs(audio)
+  const source = audio.createBufferSource()
+  source.buffer = barks[Math.floor(Math.random() * barks.length)]!
+  source.playbackRate.value = 0.98 + Math.random() * 0.04
+  source.connect(output)
+  source.start()
 }
 
 /** Dry leaves: a crunch, then many tiny crackles dying away. */

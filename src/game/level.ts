@@ -22,15 +22,15 @@ export interface Rock {
   height: number
 }
 
-/** Waves roll to the left, one after another, all alike. */
-export interface Waves {
-  /** Where a wave's left edge starts, out at sea. */
+/** Crabs scuttle to the left, one after another, all alike. */
+export interface Crabs {
+  /** Where a crab's left edge starts, in the sea. */
   from: number
-  /** Where it has shrunk away to nothing. */
+  /** Where it has dug itself out of sight in the sand. */
   to: number
   /** Pixels a second. */
   speed: number
-  /** Seconds between one wave and the next. */
+  /** Seconds between one crab and the next. */
   every: number
   width: number
   height: number
@@ -65,7 +65,7 @@ export interface Level {
   trees: Tree[]
   rocks: Rock[]
   bushes: Bush[]
-  waves: Waves | null
+  crabs: Crabs | null
   balls: Ball[]
 }
 
@@ -105,7 +105,7 @@ export const park: Level = {
     { from: 2760, to: 3040, width: 88, height: 56, period: 8 },
     { from: 3760, to: 4010, width: 80, height: 54, period: 7 },
   ],
-  waves: null,
+  crabs: null,
   balls: [
     onGround(800, 70),
     onGround(1290, 110),
@@ -134,7 +134,7 @@ export const beach: Level = {
   trees: [],
   rocks: [firstRock, tallestRock, lastRock],
   bushes: [],
-  waves: { from: 4700, to: 560, speed: 190, every: 4.2, width: 64, height: 44 },
+  crabs: { from: 4700, to: 560, speed: 190, every: 4.2, width: 64, height: 44 },
   balls: [
     onGround(850, 70),
     onGround(1220, 110),

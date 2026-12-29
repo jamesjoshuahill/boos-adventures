@@ -31,12 +31,12 @@ const CRUSH_MARGIN = 10
 const BALL_GRAVITY = 900
 /** Running into something more slowly than this doesn't count as a bump, nor does pushing on it. */
 const BUMP_SPEED = 100
-/** A wave grows, and later shrinks away, over this distance. */
-const WAVE_SWELL = 200
-/** A wave lower than this only wets her paws. */
-const HARMLESS_WAVE = 12
-/** So do the low edges of a wave, front and back. */
-const WAVE_EDGE = 10
+/** A crab comes up out of the sand, and later digs back into it, over this distance. */
+const DIG_DISTANCE = 200
+/** A crab showing less than this only tickles her paws. */
+const HARMLESS_CRAB = 12
+/** So do the legs that stick out at each side. */
+const CRAB_EDGE = 10
 
 export interface Input {
   left: boolean
@@ -70,16 +70,17 @@ export interface Annie {
 /** Something that makes a sound. */
 export type GameEvent = 'ball' | 'crush' | 'bump'
 
-export interface Wave {
-  /** Tells the waves apart. The ones already rolling at the start have negative numbers. */
+export interface Crab {
+  /** Tells the crabs apart. The ones already out at the start have negative numbers. */
   number: number
   /** Left edge. */
   x: number
+  /** How much of it is above the sand. */
   height: number
 }
 
-export interface BrokenWave extends Wave {
-  brokenAt: number
+export interface BuriedCrab extends Crab {
+  buriedAt: number
 }
 
 export interface Game {
@@ -90,8 +91,8 @@ export interface Game {
   collected: boolean[]
   /** One for each bush of the level: when Annie crushed it, or null while it is whole. */
   crushedAt: (number | null)[]
-  /** The waves that broke over Annie. */
-  brokenWaves: BrokenWave[]
+  /** The crabs that bumped into Annie, and dug themselves in. */
+  buriedCrabs: BuriedCrab[]
   /** What happened in the last step. */
   events: GameEvent[]
 }
@@ -122,7 +123,7 @@ export function newGame(level: Level): Game {
     },
     collected: level.balls.map(() => false),
     crushedAt: level.bushes.map(() => null),
-    brokenWaves: [],
+    buriedCrabs: [],
     events: [],
   }
 }
@@ -168,24 +169,24 @@ export function bushX(bush: Bush, time: number): number {
   return bush.from + (bush.to - bush.from) * along
 }
 
-/** The waves rolling at a moment, whether or not they have broken. */
-export function wavesAt(level: Level, time: number): Wave[] {
-  if (!level.waves) return []
-  const { from, to, speed, every, height } = level.waves
+/** The crabs out at a moment, whether or not they have bumped into Annie. */
+export function crabsAt(level: Level, time: number): Crab[] {
+  if (!level.crabs) return []
+  const { from, to, speed, every, height } = level.crabs
   const life = (from - to) / speed
-  const waves: Wave[] = []
+  const crabs: Crab[] = []
   for (let number = Math.ceil((time - life) / every); number * every <= time; number++) {
     const x = from - speed * (time - number * every)
-    const swell = Math.min(1, (from - x) / WAVE_SWELL, (x - to) / WAVE_SWELL)
-    waves.push({ number, x, height: height * Math.max(0, swell) })
+    const out = Math.min(1, (from - x) / DIG_DISTANCE, (x - to) / DIG_DISTANCE)
+    crabs.push({ number, x, height: height * Math.max(0, out) })
   }
-  return waves
+  return crabs
 }
 
-/** The waves still rolling: those that haven't broken over Annie. */
-export function rollingWaves(game: Game, time = game.time): Wave[] {
-  const broken = new Set(game.brokenWaves.map(({ number }) => number))
-  return wavesAt(game.level, time).filter(({ number }) => !broken.has(number))
+/** The crabs still walking: those that haven't bumped into Annie. */
+export function walkingCrabs(game: Game, time = game.time): Crab[] {
+  const buried = new Set(game.buriedCrabs.map(({ number }) => number))
+  return crabsAt(game.level, time).filter(({ number }) => !buried.has(number))
 }
 
 /** Middle of a ball. */
@@ -222,7 +223,7 @@ export function step(game: Game, input: Input): void {
 
   if (finished) return
   meetBushes(game)
-  meetWaves(game)
+  meetCrabs(game)
   collectBalls(game)
 }
 
@@ -307,22 +308,22 @@ function meetBushes(game: Game): void {
   }
 }
 
-/** A wave breaks over Annie when it touches her, which is why it can only catch her once. */
-function meetWaves(game: Game): void {
+/** A crab digs itself in when it touches Annie, which is why it can only bump her once. */
+function meetCrabs(game: Game): void {
   const { annie, level, time } = game
-  if (!level.waves || annie.dizzy > 0) return
-  for (const wave of rollingWaves(game)) {
-    if (wave.height < HARMLESS_WAVE) continue
-    const bottom = groundY(level, wave.x)
+  if (!level.crabs || annie.dizzy > 0) return
+  for (const crab of walkingCrabs(game)) {
+    if (crab.height < HARMLESS_CRAB) continue
+    const bottom = groundY(level, crab.x)
     const box = {
-      left: wave.x + WAVE_EDGE,
-      right: wave.x + level.waves.width - WAVE_EDGE,
-      top: bottom - wave.height,
+      left: crab.x + CRAB_EDGE,
+      right: crab.x + level.crabs.width - CRAB_EDGE,
+      top: bottom - crab.height,
       bottom,
     }
     if (!overlap(annieBox(annie), box)) continue
-    game.brokenWaves.push({ ...wave, brokenAt: time })
-    bounceAway(game, wave.x + level.waves.width / 2)
+    game.buriedCrabs.push({ ...crab, buriedAt: time })
+    bounceAway(game, crab.x + level.crabs.width / 2)
     return
   }
 }

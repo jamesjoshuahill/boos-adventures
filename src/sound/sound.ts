@@ -1,5 +1,5 @@
 import type { GameEvent } from '../game/rules'
-import { boing, rustle, woof } from './effects'
+import { boing, prepareWoofs, rustle, woof } from './effects'
 import { startMusic } from './music'
 
 const EFFECT_VOLUME = 0.55
@@ -34,6 +34,7 @@ export function wakeSound(): void {
   const music = audio.createGain()
   music.gain.value = MUSIC_VOLUME
   music.connect(master)
+  prepareWoofs(audio)
   startMusic(audio, music)
 }
 
