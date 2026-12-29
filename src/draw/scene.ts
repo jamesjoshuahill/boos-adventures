@@ -3,15 +3,15 @@ import { STEP, crabPose, type Game } from '../game/rules'
 import { drawAnnie } from './annie'
 import {
   drawBeachBackground,
+  drawCrab,
   drawRock,
   drawSand,
   drawSandSpray,
-  drawShallows,
-  drawCrab,
 } from './beach'
 import { drawCounter } from './counter'
 import { drawBackground, drawBall, drawBush, drawGround, drawLeafPile, drawSign, drawTree } from './park'
 import { VIEW_WIDTH, type Ctx } from './shapes'
+import { drawTreats } from './treats'
 
 /**
  * Draws one frame, VIEW_WIDTH by VIEW_HEIGHT. `ahead` is how far, from 0 to 1, the frame falls
@@ -29,6 +29,7 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
   ctx.save()
   ctx.translate(-cameraX, 0)
   drawSign(ctx, level, level.startX + 190)
+  drawTreats(ctx, level, level.width - 80)
   for (const tree of level.trees) drawTree(ctx, level, tree)
   for (const rock of level.rocks) drawRock(ctx, level, rock)
   level.bushes.forEach((bush, index) => {
@@ -48,7 +49,6 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
     }
   })
   drawAnnie(ctx, game, x, y, time)
-  if (level.scene === 'beach') drawShallows(ctx, level, time)
   ctx.restore()
 
   drawCounter(ctx, game)

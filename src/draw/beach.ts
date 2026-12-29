@@ -6,8 +6,7 @@ import { VIEW_HEIGHT, VIEW_WIDTH, circle, ellipse, type Ctx } from './shapes'
 const HORIZON_Y = 300
 const CRAB_RED = '#e8392f'
 const CRAB_DARK = '#b3211f'
-/** How much of the right-hand end of the beach is under shallow water. */
-const SHALLOWS = 460
+
 
 /** Sky, and the sea along the horizon. */
 export function drawBeachBackground(ctx: Ctx, cameraX: number, time: number): void {
@@ -59,28 +58,58 @@ function drawBoat(ctx: Ctx, x: number, y: number): void {
 }
 
 export function drawSand(ctx: Ctx, level: Level): void {
-  // Dunes against the sea, then the flat sand Boo runs on
-  ctx.fillStyle = '#efd9a0'
-  ctx.beginPath()
-  for (let x = 100; x < level.width - SHALLOWS - 200; x += 360) {
-    ctx.moveTo(x + 260, GROUND_Y + 6)
-    ctx.ellipse(x, GROUND_Y + 6, 260, 26, 0, 0, Math.PI * 2)
-  }
-  ctx.fill()
+  level.ground.forEach(({ from, height }, index) => {
+    const before = level.ground[index - 1]?.height ?? height
+    const next = level.ground[index + 1]
+    const width = (next?.from ?? level.width) - from
+    const top = GROUND_Y - height
 
-  const sand = ctx.createLinearGradient(0, GROUND_Y, 0, VIEW_HEIGHT)
-  sand.addColorStop(0, '#f6e3b0')
-  sand.addColorStop(1, '#e3c485')
-  ctx.fillStyle = sand
-  ctx.fillRect(0, GROUND_Y, level.width, VIEW_HEIGHT - GROUND_Y)
-  // Damp from the sea
-  ctx.fillStyle = '#d9bd8566'
-  ctx.fillRect(0, GROUND_Y, level.width, 7)
+    // Dunes against the sea, then the flat sand Boo runs on
+    const dunes = Math.max(1, Math.round(width / 420))
+    const dune = width / dunes
+    ctx.fillStyle = '#efd9a0'
+    ctx.beginPath()
+    for (let i = 0; i < dunes; i++) {
+      ctx.moveTo(from + (i + 1) * dune, top + 4)
+      ctx.ellipse(from + (i + 0.5) * dune, top + 4, dune / 2, 20, 0, 0, Math.PI * 2)
+    }
+    ctx.fill()
+
+    // Only the corners that stick out are rounded.
+    const corners = [height > before ? 12 : 0, next && next.height < height ? 12 : 0, 0, 0]
+    const sand = ctx.createLinearGradient(0, top, 0, VIEW_HEIGHT)
+    sand.addColorStop(0, '#f6e3b0')
+    sand.addColorStop(1, '#dfbf7e')
+    ctx.fillStyle = sand
+    ctx.beginPath()
+    ctx.roundRect(from, top, width, VIEW_HEIGHT - top, corners)
+    ctx.fill()
+    ctx.fillStyle = '#d9bd8566'
+    ctx.beginPath()
+    ctx.roundRect(from, top, width, 7, corners)
+    ctx.fill()
+
+    // Covers the join with the stretch before, where the sea would show through as a thin line.
+    if (index > 0) {
+      ctx.fillStyle = '#e9d199'
+      const joinTop = GROUND_Y - Math.min(before, height) + 7
+      ctx.fillRect(from - 1, joinTop, 2, VIEW_HEIGHT - joinTop)
+    }
+
+    // The face of a step is in shade.
+    ctx.fillStyle = '#c9a56899'
+    if (height > before) ctx.fillRect(from, top + 12, 5, height - before - 12)
+    if (next && next.height < height) {
+      ctx.fillRect(from + width - 5, top + 12, 5, height - next.height - 12)
+    }
+  })
 
   for (let i = 0; i * 47 < level.width; i++) {
     // A fixed scatter that looks random.
     const x = i * 47 + 10 + ((i * 37) % 31)
-    const y = GROUND_Y + 22 + ((i * 23) % 46)
+    // Nothing half over the edge of a step
+    if (groundY(level, x - 12) !== groundY(level, x + 12)) continue
+    const y = groundY(level, x) + 22 + ((i * 23) % 46)
     if (i % 5 === 1) drawShell(ctx, x, y, i % 2 === 0 ? '#f7b6c8' : '#fff3e2')
     else if (i % 11 === 4) drawStarfish(ctx, x, y, i)
     else ellipse(ctx, x, y, 5 + (i % 3) * 2, 1.5, '#cfae7099')
@@ -262,28 +291,4 @@ export function drawSandSpray(ctx: Ctx, level: Level, crab: Crab, x: number, sin
     circle(ctx, grainX, y, 2.5 + (i % 3), i % 2 === 0 ? '#e3c485' : '#cfa861')
   }
   ctx.restore()
-}
-
-/** Water over the sand at the sea's end of the beach. In front of Boo, so she paddles in it. */
-export function drawShallows(ctx: Ctx, level: Level, time: number): void {
-  const edge = level.width - SHALLOWS + Math.sin(time * 1.1) * 22
-  ctx.fillStyle = '#4fb8d8a6'
-  ctx.beginPath()
-  ctx.moveTo(edge, GROUND_Y + 5)
-  ctx.quadraticCurveTo(edge + 40, GROUND_Y - 5, edge + 110, GROUND_Y - 6)
-  for (let x = edge + 110; x < level.width + 40; x += 40) {
-    ctx.quadraticCurveTo(x + 20, GROUND_Y - 6 + Math.sin(time * 2 + x) * 4, x + 40, GROUND_Y - 6)
-  }
-  ctx.lineTo(level.width + 60, VIEW_HEIGHT)
-  ctx.lineTo(edge + 70, VIEW_HEIGHT)
-  ctx.quadraticCurveTo(edge + 10, GROUND_Y + 40, edge, GROUND_Y + 5)
-  ctx.fill()
-  ctx.strokeStyle = '#ffffffcc'
-  ctx.lineWidth = 4
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(edge + 110, GROUND_Y - 6)
-  ctx.quadraticCurveTo(edge + 40, GROUND_Y - 5, edge, GROUND_Y + 5)
-  ctx.quadraticCurveTo(edge + 10, GROUND_Y + 40, edge + 70, VIEW_HEIGHT)
-  ctx.stroke()
 }

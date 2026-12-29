@@ -116,13 +116,21 @@ const firstRock: Rock = { x: 1560, width: 110, height: 70 }
 const tallestRock: Rock = { x: 2720, width: 120, height: 100 }
 const lastRock: Rock = { x: 3860, width: 110, height: 85 }
 
-/** The sea is at the right-hand end. */
 export const beach: Level = {
   name: 'The Beach',
   scene: 'beach',
   width: 4800,
   startX: 120,
-  ground: [{ from: 0, height: 0 }],
+  ground: [
+    { from: 0, height: 0 },
+    { from: 700, height: 40 },
+    { from: 1400, height: 90 },
+    { from: 2200, height: 30 },
+    { from: 2910, height: 80 },
+    { from: 3352, height: 20 },
+    { from: 4045, height: 70 },
+    { from: 4560, height: 30 },
+  ],
   trees: [],
   rocks: [firstRock, tallestRock, lastRock],
   bushes: [],
@@ -130,7 +138,7 @@ export const beach: Level = {
     { from: 940, to: 1200, width: 64, height: 44, period: 6.5 },
     { from: 1800, to: 2060, width: 64, height: 44, period: 7 },
     { from: 2280, to: 2560, width: 64, height: 44, period: 6 },
-    { from: 2980, to: 3240, width: 64, height: 44, period: 6.5 },
+    { from: 2980, to: 3220, width: 64, height: 44, period: 6.5 },
     { from: 3420, to: 3690, width: 64, height: 44, period: 6 },
     { from: 4120, to: 4380, width: 64, height: 44, period: 7 },
   ],

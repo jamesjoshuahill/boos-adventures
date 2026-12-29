@@ -76,14 +76,16 @@ The sandbox has no browser. Still pictures of the drawing code can be rendered o
 ## Second version: the beach and sound
 
 - **Title screen:** any level can be chosen at any time. Esc comes back to it.
-- **The beach:** flat sand, about five screens wide, with three rocks and ten balls. The sea is at the right-hand end.
-- **Crabs:** six, 64 wide and 44 high. Each hides in the sand until Annie is within 420, climbs out in 0.7 seconds, then patrols its own stretch of 260 to 280 and back, like the bushes. No stretch reaches a rock. Touching one from the side knocks her back, dizzy; landing on top sends it back into the sand for good. They replaced waves, then crabs that moved like waves, after play.
+- **The beach:** about five screens wide, with three rocks, ten balls and the sea along the horizon. The sand has eight stretches at different heights, up to 90 above the lowest.
+- **Dog treats:** a bowl of biscuits marks the end of both levels. It is only scenery: Annie runs past it.
+- **Crabs:** six, 64 wide and 44 high. Each hides in the sand until Annie is within 420, climbs out in 0.7 seconds, then patrols its own stretch of 240 to 280 and back, like the bushes. No stretch reaches a rock. Touching one from the side knocks her back, dizzy; landing on top sends it back into the sand for good. They replaced waves, then crabs that moved like waves, after play.
 - **Sound:** made in code with Web Audio, apart from the woof, which is a recording of Annie. A looping tune, a woof for each ball, a rustle for a crushed bush, and a boing for each bump into something solid. M turns it all off and on. Browsers keep it silent until the first key press or click.
 - **Events:** the rules list what happened in each step (`ball`, `crush`, `bump`), and `src/main.ts` plays the sounds, so the rules still have no browser code.
 
 | Path | Contents |
 | --- | --- |
 | `src/draw/beach.ts` | The sea, sand, rocks and crabs |
+| `src/draw/treats.ts` | The bowl of dog treats |
 | `src/draw/title.ts` | The title screen |
 | `src/sound/music.ts` | The tune, and playing it |
 | `src/sound/effects.ts` | The woof, rustle and boing |

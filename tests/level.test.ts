@@ -26,26 +26,37 @@ test('Annie fits between any bush and any tree', () => {
   }
 })
 
-test('the ground has several heights, and every step is an easy jump', () => {
-  expect(park.ground[0]!.from).toBe(0)
-  expect(new Set(park.ground.map(({ height }) => height)).size).toBeGreaterThan(3)
-  park.ground.slice(1).forEach((ground, index) => {
-    const before = park.ground[index]!
+test.each(levels)('the ground of $name has several heights, and every step is an easy jump', ({ ground: stretches }) => {
+  expect(stretches[0]!.from).toBe(0)
+  expect(new Set(stretches.map(({ height }) => height)).size).toBeGreaterThan(3)
+  stretches.slice(1).forEach((ground, index) => {
+    const before = stretches[index]!
     expect(ground.from).toBeGreaterThan(before.from)
     expect(ground.height).not.toBe(before.height)
     expect(Math.abs(ground.height - before.height)).toBeLessThanOrEqual(100)
   })
 })
 
-test('trees, bushes and balls each stay on one stretch of ground', () => {
+test.each(levels)('everything in $name stays on one stretch of ground', (level) => {
   const stretches = [
-    ...park.trees.map((tree) => [tree.x, tree.x + tree.width]),
-    ...park.bushes.map((bush) => [bush.from - ANNIE_WIDTH, bush.to + bush.width + ANNIE_WIDTH]),
-    ...park.balls.map((ball) => [ball.x - BALL_RADIUS, ball.x + BALL_RADIUS]),
+    ...[...level.trees, ...level.rocks].map((block) => [block.x, block.x + block.width]),
+    ...[...level.bushes, ...level.crabs].map((walker) => [
+      walker.from - ANNIE_WIDTH,
+      walker.to + walker.width + ANNIE_WIDTH,
+    ]),
+    ...level.balls.map((ball) => [ball.x - BALL_RADIUS, ball.x + BALL_RADIUS]),
   ]
   for (const [left, right] of stretches) {
-    expect(park.ground.filter(({ from }) => from > left! && from < right!)).toEqual([])
-    expect(groundY(park, left!)).toBe(groundY(park, right!))
+    expect(level.ground.filter(({ from }) => from > left! && from < right!)).toEqual([])
+    expect(groundY(level, left!)).toBe(groundY(level, right!))
+  }
+})
+
+test('Annie fits between any rock and any step in the sand', () => {
+  for (const { x, width } of beach.rocks) {
+    for (const { from } of beach.ground.slice(1)) {
+      expect(Math.max(from - (x + width), x - from)).toBeGreaterThan(ANNIE_WIDTH)
+    }
   }
 })
 
