@@ -1,8 +1,10 @@
 # The Boo's Adventures
 
 A 2D platform game for a desktop browser. You are Annie, nickname The Boo, a very fluffy brown dog
-who loves orange, bouncy balls. Jump the trees, crush the moving bushes by landing on
-them, and collect every ball in the park.
+who loves orange, bouncy balls. Collect every ball in each level:
+
+- **The Park:** jump the trees, and crush the moving bushes by landing on them.
+- **The Beach:** jump the waves rolling in from the sea, and climb the rocks.
 
 [Play it online](https://jamesjoshuahill.github.io/boos-adventures/). It needs a keyboard.
 
@@ -12,7 +14,11 @@ them, and collect every ball in the park.
 | --- | --- |
 | Left and right arrows, or A and D | Run |
 | Space, up arrow or W | Jump; let go early for a lower hop |
-| R | Restart |
+| R | Restart the level |
+| Esc | Choose a level |
+| M | Sound on or off |
+
+On the title screen, choose with the arrows and Enter, the level's number, or the mouse.
 
 ## Running it
 

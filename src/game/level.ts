@@ -1,5 +1,5 @@
-// The park. Positions are in pixels from its left edge. Trees, bushes and balls stand on whatever
-// ground is under them, and their heights are above that ground.
+// The levels. Positions are in pixels from the left edge. Trees, rocks, bushes and balls stand on
+// whatever ground is under them, and their heights are above that ground.
 
 /** A stretch of level ground, reaching to where the next one starts. */
 export interface Ground {
@@ -11,6 +11,27 @@ export interface Ground {
 export interface Tree {
   /** Left edge. */
   x: number
+  width: number
+  height: number
+}
+
+export interface Rock {
+  /** Left edge. */
+  x: number
+  width: number
+  height: number
+}
+
+/** Waves roll to the left, one after another, all alike. */
+export interface Waves {
+  /** Where a wave's left edge starts, out at sea. */
+  from: number
+  /** Where it has shrunk away to nothing. */
+  to: number
+  /** Pixels a second. */
+  speed: number
+  /** Seconds between one wave and the next. */
+  every: number
   width: number
   height: number
 }
@@ -28,25 +49,29 @@ export interface Bush {
 export interface Ball {
   /** Centre. */
   x: number
-  /** Height of what it bounces on: 0 for the ground, or the height of a tree. */
+  /** Height of what it bounces on: 0 for the ground, or the height of a tree or rock. */
   floor: number
   /** How high it bounces above that. */
   bounce: number
 }
 
 export interface Level {
+  name: string
+  scene: 'park' | 'beach'
   width: number
   startX: number
   /** From left to right, the first starting at 0. */
   ground: Ground[]
   trees: Tree[]
+  rocks: Rock[]
   bushes: Bush[]
+  waves: Waves | null
   balls: Ball[]
 }
 
-const onTopOf = (tree: Tree, bounce: number): Ball => ({
-  x: tree.x + tree.width / 2,
-  floor: tree.height,
+const onTopOf = (block: Tree | Rock, bounce: number): Ball => ({
+  x: block.x + block.width / 2,
+  floor: block.height,
   bounce,
 })
 
@@ -60,6 +85,8 @@ const fifthTree: Tree = { x: 4430, width: 95, height: 100 }
 const lastTree: Tree = { x: 5100, width: 90, height: 90 }
 
 export const park: Level = {
+  name: 'The Park',
+  scene: 'park',
   width: 5600,
   startX: 120,
   ground: [
@@ -72,11 +99,13 @@ export const park: Level = {
     { from: 4900, height: 70 },
   ],
   trees: [firstTree, secondTree, hilltopTree, tallestTree, fifthTree, lastTree],
+  rocks: [],
   bushes: [
     { from: 1110, to: 1380, width: 84, height: 52, period: 7.5 },
     { from: 2760, to: 3040, width: 88, height: 56, period: 8 },
     { from: 3760, to: 4010, width: 80, height: 54, period: 7 },
   ],
+  waves: null,
   balls: [
     onGround(800, 70),
     onGround(1290, 110),
@@ -90,3 +119,34 @@ export const park: Level = {
     onGround(5420, 110),
   ],
 }
+
+const firstRock: Rock = { x: 1560, width: 110, height: 70 }
+const tallestRock: Rock = { x: 2720, width: 120, height: 100 }
+const lastRock: Rock = { x: 3860, width: 110, height: 85 }
+
+/** The sea is at the right-hand end. */
+export const beach: Level = {
+  name: 'The Beach',
+  scene: 'beach',
+  width: 4800,
+  startX: 120,
+  ground: [{ from: 0, height: 0 }],
+  trees: [],
+  rocks: [firstRock, tallestRock, lastRock],
+  bushes: [],
+  waves: { from: 4700, to: 560, speed: 190, every: 4.2, width: 64, height: 44 },
+  balls: [
+    onGround(850, 70),
+    onGround(1220, 110),
+    onTopOf(firstRock, 60),
+    onGround(2010, 90),
+    onGround(2400, 120),
+    onTopOf(tallestRock, 50),
+    onGround(3180, 100),
+    onGround(3520, 70),
+    onTopOf(lastRock, 70),
+    onGround(4450, 110),
+  ],
+}
+
+export const levels = [park, beach]

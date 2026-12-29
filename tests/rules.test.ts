@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { park, type Level } from '../src/game/level'
+import { levels, park, type Level } from '../src/game/level'
 import {
   ANNIE_WIDTH,
   BALL_RADIUS,
@@ -13,9 +13,11 @@ import {
   groundY,
   isComplete,
   newGame,
+  rollingWaves,
   solids,
   step,
   type Game,
+  type GameEvent,
   type Input,
 } from '../src/game/rules'
 
@@ -24,7 +26,19 @@ const HALF = ANNIE_WIDTH / 2
 const farBall = { x: 1000, floor: 1000, bounce: 50 }
 
 function field(parts: Partial<Level> = {}): Level {
-  return { width: 2000, startX: 500, ground: [{ from: 0, height: 0 }], trees: [], bushes: [], balls: [farBall], ...parts }
+  return {
+    name: 'Field',
+    scene: 'park',
+    width: 2000,
+    startX: 500,
+    ground: [{ from: 0, height: 0 }],
+    trees: [],
+    rocks: [],
+    bushes: [],
+    waves: null,
+    balls: [farBall],
+    ...parts,
+  }
 }
 
 function keys(held: Partial<Input> = {}): Input {
@@ -255,6 +269,96 @@ describe('balls', () => {
   })
 })
 
+describe('waves', () => {
+  /** One wave at a time, far apart. */
+  const waves = { from: 1600, to: 0, speed: 190, every: 100, width: 64, height: 44 }
+
+  test.each([
+    { how: 'standing still', input: {}, reach: 10 },
+    { how: 'standing still, a little early', input: {}, reach: 45 },
+    { how: 'running at it, late', input: { right: true }, reach: 40 },
+    { how: 'running at it, early', input: { right: true }, reach: 300 },
+  ])('can be jumped $how', ({ input, reach }) => {
+    const game = newGame(field({ waves }))
+    let jumping = false
+    for (let i = 0; i < 840; i++) {
+      const wave = rollingWaves(game)[0]!
+      const jumpPressed: boolean = !jumping && wave.x - (game.annie.x + HALF) < reach
+      jumping ||= jumpPressed
+      step(game, keys({ ...input, jump: jumping, jumpPressed }))
+    }
+    expect(jumping).toBe(true)
+    expect(rollingWaves(game)[0]!.x + waves.width).toBeLessThan(game.annie.x - HALF)
+    expect(game.brokenWaves).toEqual([])
+  })
+
+  test('knock Annie back, dizzy, and break', () => {
+    const game = newGame(field({ waves }))
+    for (let i = 0; i < 2000 && game.annie.dizzy === 0; i++) step(game, keys())
+    expect(game.annie.dizzy).toBe(DIZZY_TIME)
+    expect(game.events).toEqual(['bump'])
+    expect(game.brokenWaves).toHaveLength(1)
+    expect(rollingWaves(game)).toEqual([])
+    play(game, DIZZY_TIME)
+    expect(game.annie.x).toBeLessThan(500 - 80)
+  })
+
+  test('catch her only once when there is a rock behind her', () => {
+    const rock = { x: 350, width: 100, height: 80 }
+    const events: GameEvent[] = []
+    const game = newGame(field({ waves, rocks: [rock] }))
+    play(game, 10, keys(), () => events.push(...game.events))
+    expect(events).toEqual(['bump'])
+    expect(game.annie.x).toBeGreaterThanOrEqual(450 + HALF)
+  })
+
+  test('pass under her while she stands on a rock', () => {
+    const rock = { x: 450, width: 100, height: 70 }
+    const game = newGame(field({ waves, rocks: [rock] }))
+    game.annie.y = GROUND_Y - 70
+    play(game, 7.5)
+    expect(rollingWaves(game)[0]!.x).toBeLessThan(400)
+    expect(game.brokenWaves).toEqual([])
+    expect(game.annie.y).toBe(GROUND_Y - 70)
+  })
+})
+
+describe('events', () => {
+  function eventsOf(game: Game, seconds: number, input: Input): GameEvent[] {
+    const events: GameEvent[] = []
+    play(game, seconds, input, () => events.push(...game.events))
+    return events
+  }
+
+  test('one bump for running into a tree, however long the key is held', () => {
+    const game = newGame(field({ trees: [{ x: 700, width: 100, height: 80 }] }))
+    expect(eventsOf(game, 3, keys({ right: true }))).toEqual(['bump'])
+  })
+
+  test('one bump for a step up, and for the edge of the level', () => {
+    const ground = [{ from: 0, height: 0 }, { from: 700, height: 60 }]
+    expect(eventsOf(newGame(field({ ground })), 3, keys({ right: true }))).toEqual(['bump'])
+    expect(eventsOf(newGame(field()), 3, keys({ left: true }))).toEqual(['bump'])
+  })
+
+  test('none for running, jumping and landing', () => {
+    const input = keys({ right: true, jump: true, jumpPressed: true })
+    expect(eventsOf(newGame(field()), 2, input)).toEqual([])
+  })
+
+  test('one for each ball', () => {
+    const game = newGame(field({ balls: [{ x: 700, floor: 0, bounce: 40 }] }))
+    expect(eventsOf(game, 3, keys({ right: true }))).toEqual(['ball'])
+  })
+
+  test('a crush, not a bump, for landing on a bush', () => {
+    const bush = { from: 700, to: 700, width: 80, height: 54, period: 7 }
+    const game = newGame(field({ bushes: [bush], startX: 740 }))
+    game.annie.y = GROUND_Y - 200
+    expect(eventsOf(game, 2, keys())).toEqual(['crush'])
+  })
+})
+
 /** Heads for the first ball left, jumping whatever is in the way. */
 function scriptedPlayer(game: Game, wasJumping: boolean): Input {
   const { annie, level, time } = game
@@ -276,7 +380,10 @@ function scriptedPlayer(game: Game, wasJumping: boolean): Input {
     const left = bushX(bush, time)
     return isClose(left, left + bush.width, 90)
   })
-  const wantsJump = annie.onGround ? blockAhead || bushAhead : wasJumping
+  const waveAhead = rollingWaves(game).some(
+    ({ x, height }) => height > 5 && isClose(x, x + (level.waves?.width ?? 0), 150),
+  )
+  const wantsJump = annie.onGround ? blockAhead || bushAhead || waveAhead : wasJumping
   return {
     left: distance < -4,
     right: distance > 4,
@@ -285,8 +392,8 @@ function scriptedPlayer(game: Game, wasJumping: boolean): Input {
   }
 }
 
-test('a scripted player finishes the park using only the controls', () => {
-  const game = newGame(park)
+test.each(levels)('a scripted player finishes $name using only the controls', (level) => {
+  const game = newGame(level)
   let input = keys()
   while (!isComplete(game) && game.time < 120) {
     // Letting go on landing means the next jump is a new press.

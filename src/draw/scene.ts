@@ -1,5 +1,14 @@
-import { STEP, type Game } from '../game/rules'
+import type { Level } from '../game/level'
+import { STEP, rollingWaves, type Game } from '../game/rules'
 import { drawAnnie } from './annie'
+import {
+  drawBeachBackground,
+  drawBrokenWave,
+  drawRock,
+  drawSand,
+  drawShallows,
+  drawWave,
+} from './beach'
 import { drawCounter } from './counter'
 import { drawBackground, drawBall, drawBush, drawGround, drawLeafPile, drawSign, drawTree } from './park'
 import { VIEW_WIDTH, type Ctx } from './shapes'
@@ -15,13 +24,13 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
   const time = Math.max(0, game.time - STEP * (1 - ahead))
   const cameraX = Math.max(0, Math.min(level.width - VIEW_WIDTH, x - VIEW_WIDTH / 2))
 
-  drawBackground(ctx, cameraX, time)
+  drawScenery(ctx, level, cameraX, time)
 
   ctx.save()
   ctx.translate(-cameraX, 0)
-  drawGround(ctx, level)
   drawSign(ctx, level, level.startX + 190)
   for (const tree of level.trees) drawTree(ctx, level, tree)
+  for (const rock of level.rocks) drawRock(ctx, level, rock)
   level.bushes.forEach((bush, index) => {
     const crushedAt = game.crushedAt[index] ?? null
     if (crushedAt === null) drawBush(ctx, level, bush, time)
@@ -31,7 +40,26 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
     if (!game.collected[index]) drawBall(ctx, level, ball, time)
   })
   drawAnnie(ctx, game, x, y, time)
+  if (level.waves) {
+    const { width } = level.waves
+    for (const wave of rollingWaves(game, time)) drawWave(ctx, level, wave, width, time)
+    for (const wave of game.brokenWaves) drawBrokenWave(ctx, level, wave, width, time)
+    drawShallows(ctx, level, time)
+  }
   ctx.restore()
 
   drawCounter(ctx, game)
+}
+
+/** Everything behind the level's trees, rocks and balls: the sky and the ground. */
+export function drawScenery(ctx: Ctx, level: Level, cameraX: number, time: number): void {
+  const isBeach = level.scene === 'beach'
+  if (isBeach) drawBeachBackground(ctx, cameraX, time)
+  else drawBackground(ctx, cameraX, time)
+
+  ctx.save()
+  ctx.translate(-cameraX, 0)
+  if (isBeach) drawSand(ctx, level)
+  else drawGround(ctx, level)
+  ctx.restore()
 }

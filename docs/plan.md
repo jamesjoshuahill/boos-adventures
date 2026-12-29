@@ -1,6 +1,6 @@
 # Plan: first playable version
 
-Status: built, and changed after the first play. The numbers below are still to be tuned.
+Status: built, and changed after the first play. The beach, the level picker and sound came later: see [the end](#second-version-the-beach-and-sound). The numbers below are still to be tuned.
 
 The Boo's Adventures is a 2D platform game for a desktop browser. You play Annie, nickname The Boo, a very fluffy brown dog who loves orange, bouncy balls. The first level is in a park: jump the trees and the moving bushes, and collect every ball.
 
@@ -72,3 +72,19 @@ The sandbox has no browser. Still pictures of the drawing code can be rendered o
 3. Run the tests, typecheck and build, then start the dev server.
 4. Propose the commit. The user plays at http://localhost:5174.
 5. Merge into `main` only when the user has played it and asks for that.
+
+## Second version: the beach and sound
+
+- **Title screen:** any level can be chosen at any time. Esc comes back to it.
+- **The beach:** flat sand, about five screens wide, with three rocks and ten balls. The sea is at the right-hand end.
+- **Waves:** one every 4.2 seconds, rolling left at 190 a second, 64 wide and 44 high. They shrink away before the start. A wave that touches Annie knocks her back, dizzy, and breaks, so it can only catch her once. The rocks are taller than the waves, so she is safe on top.
+- **Sound:** made in code with Web Audio, with no files. A looping tune, a woof for each ball, a rustle for a crushed bush, and a boing for each bump into something solid. M turns it all off and on. Browsers keep it silent until the first key press or click.
+- **Events:** the rules list what happened in each step (`ball`, `crush`, `bump`), and `src/main.ts` plays the sounds, so the rules still have no browser code.
+
+| Path | Contents |
+| --- | --- |
+| `src/draw/beach.ts` | The sea, sand, rocks and waves |
+| `src/draw/title.ts` | The title screen |
+| `src/sound/music.ts` | The tune, and playing it |
+| `src/sound/effects.ts` | The woof, rustle and boing |
+| `src/sound/sound.ts` | Starting, muting and pausing the sound |

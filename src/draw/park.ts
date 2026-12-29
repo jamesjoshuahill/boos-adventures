@@ -14,6 +14,13 @@ export function drawBackground(ctx: Ctx, cameraX: number, time: number): void {
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT)
 
+  drawSunAndClouds(ctx, cameraX, time)
+
+  repeat(cameraX * 0.2, 520, (x) => ellipse(ctx, x, GROUND_Y + 40, 360, 190, '#c4e5c5'))
+  repeat(cameraX * 0.35, 390, (x) => ellipse(ctx, x, GROUND_Y + 50, 270, 130, '#aad9a6'))
+}
+
+export function drawSunAndClouds(ctx: Ctx, cameraX: number, time: number): void {
   circle(ctx, 800, 90, 58, '#fff3bf66')
   circle(ctx, 800, 90, 42, '#ffe27a')
 
@@ -23,9 +30,6 @@ export function drawBackground(ctx: Ctx, cameraX: number, time: number): void {
     ellipse(ctx, x - 18, y - 12, 24, 19, '#ffffffd9')
     ellipse(ctx, x + 14, y - 16, 28, 23, '#ffffffd9')
   })
-
-  repeat(cameraX * 0.2, 520, (x) => ellipse(ctx, x, GROUND_Y + 40, 360, 190, '#c4e5c5'))
-  repeat(cameraX * 0.35, 390, (x) => ellipse(ctx, x, GROUND_Y + 50, 270, 130, '#aad9a6'))
 }
 
 export function drawGround(ctx: Ctx, level: Level): void {
@@ -191,7 +195,7 @@ export function drawBall(ctx: Ctx, level: Level, ball: Ball, time: number): void
   const floor = groundY(level, ball.x) - ball.floor
   const height = floor - BALL_RADIUS - y
   const shadow = 1 - Math.min(0.6, height / 200)
-  ellipse(ctx, ball.x, floor + 3, 14 * shadow, 4 * shadow, '#2d5f2c55')
+  ellipse(ctx, ball.x, floor + 3, 14 * shadow, 4 * shadow, '#3d3a2a4d')
 
   // Squashes a little as it touches the floor.
   const squash = Math.max(0, 1 - height / 8) * 0.16
@@ -218,7 +222,7 @@ export function drawBallAt(ctx: Ctx, x: number, y: number, radius: number, turn:
 }
 
 /** Calls `draw` for each copy, `gap` apart, of something that fills the width of the view. */
-function repeat(offset: number, gap: number, draw: (x: number, index: number) => void): void {
+export function repeat(offset: number, gap: number, draw: (x: number, index: number) => void): void {
   const first = Math.floor(offset / gap) - 1
   const last = Math.ceil((offset + VIEW_WIDTH) / gap) + 1
   for (let index = first; index <= last; index++) draw(index * gap - offset, index)

@@ -25,7 +25,9 @@ function drawComplete(ctx: Ctx): void {
   ctx.font = `bold 34px ${FONT}`
   ctx.fillText('Good girl, Boo!', middle, 175)
   ctx.font = `20px ${FONT}`
-  ctx.fillText('You found every ball. Press R to play again.', middle, 220)
+  ctx.fillText('You found every ball!', middle, 208)
+  ctx.font = `17px ${FONT}`
+  ctx.fillText('R to play again  ·  Esc to choose a level', middle, 238)
 }
 
 function panel(ctx: Ctx, x: number, y: number, width: number, height: number): void {
