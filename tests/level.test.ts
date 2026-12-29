@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { beach, levels, park } from '../src/game/level'
-import { ANNIE_HEIGHT, ANNIE_WIDTH, BALL_RADIUS, groundY, crabsAt } from '../src/game/rules'
+import { ANNIE_HEIGHT, ANNIE_WIDTH, BALL_RADIUS, groundY } from '../src/game/rules'
 
 test('the park has six trees, three bushes and ten balls', () => {
   expect(park.trees).toHaveLength(6)
@@ -61,19 +61,19 @@ test('there is a park and a beach to choose from', () => {
   expect(levels.map(({ name }) => name)).toEqual(['The Park', 'The Beach'])
 })
 
-test('the beach has three rocks and ten balls, all where the crabs walk', () => {
+test('the beach has three rocks and ten balls, all past the start', () => {
   expect(beach.rocks).toHaveLength(3)
   expect(beach.balls.filter((ball) => ball.floor === 0)).toHaveLength(7)
   expect(beach.balls.filter((ball) => ball.floor > 0)).toHaveLength(3)
   for (const ball of beach.balls) {
-    expect(ball.x).toBeGreaterThan(beach.crabs!.to)
-    expect(ball.x).toBeLessThan(beach.crabs!.from)
+    expect(ball.x - BALL_RADIUS).toBeGreaterThan(beach.startX + ANNIE_WIDTH)
+    expect(ball.x + BALL_RADIUS).toBeLessThan(beach.width)
   }
 })
 
-test('rocks stand clear of the crabs, the balls on the sand and each other', () => {
+test('rocks stand clear of the balls on the sand and each other', () => {
   for (const rock of beach.rocks) {
-    expect(rock.height).toBeGreaterThan(beach.crabs!.height + 20)
+    expect(rock.height).toBeGreaterThan(60)
     for (const ball of beach.balls.filter(({ floor }) => floor === 0)) {
       const gap = Math.max(rock.x - ball.x, ball.x - (rock.x + rock.width)) - BALL_RADIUS
       expect(gap).toBeGreaterThan(ANNIE_WIDTH)
@@ -81,16 +81,20 @@ test('rocks stand clear of the crabs, the balls on the sand and each other', () 
   }
 })
 
-test('crabs are already out at the start, and never reach where Annie starts', () => {
-  expect(crabsAt(beach, 0).length).toBeGreaterThan(3)
-  for (let time = 0; time < 60; time += 0.05) {
-    const crabs = crabsAt(beach, time)
-    for (const { x, height } of crabs) {
-      expect(x).toBeGreaterThan(beach.startX + ANNIE_WIDTH * 2)
-      expect(height).toBeGreaterThanOrEqual(0)
-      expect(height).toBeLessThanOrEqual(beach.crabs!.height)
-      expect(height).toBeLessThan(ANNIE_HEIGHT)
+test('every crab keeps clear of the rocks, the other crabs and the start, with room for Annie', () => {
+  expect(beach.crabs).toHaveLength(6)
+  const others = (crab: (typeof beach.crabs)[number]) => [
+    { left: 0, right: beach.startX + ANNIE_WIDTH },
+    ...beach.rocks.map((rock) => ({ left: rock.x, right: rock.x + rock.width })),
+    ...beach.crabs
+      .filter((other) => other !== crab)
+      .map((other) => ({ left: other.from, right: other.to + other.width })),
+  ]
+  for (const crab of beach.crabs) {
+    expect(crab.from).toBeLessThan(crab.to)
+    expect(crab.height).toBeLessThan(ANNIE_HEIGHT)
+    for (const { left, right } of others(crab)) {
+      expect(Math.max(crab.from - right, left - (crab.to + crab.width))).toBeGreaterThan(ANNIE_WIDTH)
     }
-    crabs.slice(1).forEach(({ x }, i) => expect(x - crabs[i]!.x).toBeGreaterThan(600))
   }
 })

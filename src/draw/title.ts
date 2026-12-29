@@ -1,7 +1,7 @@
 import { levels, type Level } from '../game/level'
 import { GROUND_Y, newGame } from '../game/rules'
 import { drawAnnie } from './annie'
-import { drawRock, drawCrab } from './beach'
+import { drawCrab, drawRock } from './beach'
 import { drawBallAt, drawTree } from './park'
 import { drawScenery } from './scene'
 import { FONT, VIEW_HEIGHT, VIEW_WIDTH, type Ctx } from './shapes'
@@ -97,7 +97,8 @@ function drawPicture(ctx: Ctx, level: Level, time: number): void {
   drawScenery(ctx, level, 0, time)
   if (level.scene === 'beach') {
     drawRock(ctx, level, { x: 60, width: 120, height: 90 })
-    drawCrab(ctx, level, { number: 0, x: 370, height: 58 }, { width: 84, height: 58 }, time)
+    const crab = { from: 370, to: 370, width: 84, height: 58, period: 1 }
+    drawCrab(ctx, level, crab, { x: 370, out: 1, heading: -1 })
     drawBallAt(ctx, 290, GROUND_Y - 80, 16, time * 2)
   } else {
     drawTree(ctx, level, { x: 60, width: 110, height: 125 })

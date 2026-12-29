@@ -77,7 +77,7 @@ The sandbox has no browser. Still pictures of the drawing code can be rendered o
 
 - **Title screen:** any level can be chosen at any time. Esc comes back to it.
 - **The beach:** flat sand, about five screens wide, with three rocks and ten balls. The sea is at the right-hand end.
-- **Crabs:** one every 4.2 seconds, scuttling left from the sea at 190 a second, 64 wide and 44 high. They dig themselves into the sand before the start. A crab that touches Annie, even one she lands on, knocks her back, dizzy, and digs itself in, so it can only catch her once. The rocks are taller than the crabs, so she is safe on top. They were waves until the user asked for red crabs.
+- **Crabs:** six, 64 wide and 44 high. Each hides in the sand until Annie is within 420, climbs out in 0.7 seconds, then patrols its own stretch of 260 to 280 and back, like the bushes. No stretch reaches a rock. Touching one from the side knocks her back, dizzy; landing on top sends it back into the sand for good. They replaced waves, then crabs that moved like waves, after play.
 - **Sound:** made in code with Web Audio, with no files. A looping tune, a woof for each ball, a rustle for a crushed bush, and a boing for each bump into something solid. M turns it all off and on. Browsers keep it silent until the first key press or click.
 - **Events:** the rules list what happened in each step (`ball`, `crush`, `bump`), and `src/main.ts` plays the sounds, so the rules still have no browser code.
 

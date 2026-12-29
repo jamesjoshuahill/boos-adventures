@@ -1,5 +1,5 @@
-import type { Level, Rock } from '../game/level'
-import { GROUND_Y, groundY, topOf, type BuriedCrab, type Crab } from '../game/rules'
+import type { Crab, Level, Rock } from '../game/level'
+import { GROUND_Y, groundY, topOf, type CrabPose } from '../game/rules'
 import { drawSunAndClouds, repeat } from './park'
 import { VIEW_HEIGHT, VIEW_WIDTH, circle, ellipse, type Ctx } from './shapes'
 
@@ -151,38 +151,36 @@ export function drawRock(ctx: Ctx, level: Level, rock: Rock): void {
   }
 }
 
-interface Size {
-  width: number
-  height: number
-}
-
-/** A red crab, walking sideways to the left. What isn't above the sand yet is hidden. */
-export function drawCrab(ctx: Ctx, level: Level, crab: Crab, size: Size, time: number): void {
-  if (crab.height < 1) return
-  const base = groundY(level, crab.x) + 3
-  const middle = crab.x + size.width / 2
+/** A red crab, walking sideways. What isn't above the sand is hidden. */
+export function drawCrab(ctx: Ctx, level: Level, crab: Crab, pose: CrabPose): void {
+  const { x, out, heading } = pose
+  if (out <= 0) return
+  const { width, height } = crab
+  const base = groundY(level, x) + 3
+  const middle = x + width / 2
 
   ctx.save()
   ctx.beginPath()
-  ctx.rect(crab.x - 30, base - size.height * 2, size.width + 60, size.height * 2)
+  ctx.rect(x - 30, base - height * 2, width + 60, height * 2)
   ctx.clip()
   // Drawn 64 wide and 44 high, with its feet at (0, 0).
-  ctx.translate(middle, base + size.height - crab.height)
-  ctx.scale(size.width / 64, size.height / 44)
-  drawCrabBody(ctx, time + crab.number * 0.37)
+  ctx.translate(middle, base + height * (1 - out))
+  ctx.scale(width / 64, height / 44)
+  drawCrabBody(ctx, x, heading)
   ctx.restore()
 
   // Sand pushed up while it is part of the way out
-  if (crab.height < size.height - 1) {
+  if (out < 1) {
     for (let i = 0; i < 7; i++) {
-      const across = (i / 6 - 0.5) * size.width * 1.1
+      const across = (i / 6 - 0.5) * width * 1.1
       ellipse(ctx, middle + across, base, 7, 3 + ((i * 5) % 4), '#e3c485')
     }
   }
 }
 
-function drawCrabBody(ctx: Ctx, time: number): void {
-  const step = time * 16
+/** Its legs step, and its claws snip, as it moves along. */
+function drawCrabBody(ctx: Ctx, x: number, heading: number): void {
+  const step = x * 0.2
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
@@ -204,14 +202,14 @@ function drawCrabBody(ctx: Ctx, time: number): void {
 
   // Claws held up, snipping
   for (const side of [-1, 1]) {
-    const sway = Math.sin(time * 6 + side) * 1.5
+    const sway = Math.sin(x * 0.07 + side) * 1.5
     ctx.strokeStyle = CRAB_DARK
     ctx.lineWidth = 5
     ctx.beginPath()
     ctx.moveTo(side * 17, -17)
     ctx.quadraticCurveTo(side * 28, -18, side * 25, -28 + sway)
     ctx.stroke()
-    const open = 0.3 + 0.25 * Math.sin(time * 9 + side)
+    const open = 0.3 + 0.25 * Math.sin(x * 0.1 + side)
     ctx.fillStyle = CRAB_RED
     ctx.beginPath()
     ctx.moveTo(side * 24, -34 + sway)
@@ -228,46 +226,40 @@ function drawCrabBody(ctx: Ctx, time: number): void {
     ctx.lineTo(side * 7, -34)
     ctx.stroke()
     circle(ctx, side * 7, -37, 5, '#fff')
-    circle(ctx, side * 7 - 1.6, -36.6, 2.4, '#2a1512')
+    circle(ctx, side * 7 + heading * 1.6, -36.6, 2.4, '#2a1512')
   }
 
   // Shell, with a shine, spots and a smile
   ellipse(ctx, 0, -17, 22, 13, CRAB_DARK)
   ellipse(ctx, 0, -18.5, 21, 11.5, CRAB_RED)
   ellipse(ctx, -7, -24, 8, 3, '#ff9a85', -0.2)
-  for (const [x, y] of [[9, -24], [14, -20], [5, -27]] as const) circle(ctx, x, y, 1.5, CRAB_DARK)
+  for (const [spotX, spotY] of [[9, -24], [14, -20], [5, -27]] as const) {
+    circle(ctx, spotX, spotY, 1.5, CRAB_DARK)
+  }
   ctx.strokeStyle = '#6e1212'
   ctx.lineWidth = 1.8
   ctx.beginPath()
-  ctx.arc(-1, -17, 5, 0.25, Math.PI - 0.25)
+  ctx.arc(heading, -17, 5, 0.25, Math.PI - 0.25)
   ctx.stroke()
 }
 
-/** A crab that bumped into Boo: it digs itself in, throwing up sand. */
-export function drawBuriedCrab(
-  ctx: Ctx,
-  level: Level,
-  crab: BuriedCrab,
-  size: Size,
-  time: number,
-): void {
-  const since = Math.max(0, time - crab.buriedAt)
+/** Sand thrown up by a crab climbing out or digging itself in, `since` seconds ago. */
+export function drawSandSpray(ctx: Ctx, level: Level, crab: Crab, x: number, since: number): void {
   const fade = 1 - since / 1.4
-  if (fade <= 0) return
-  const middle = crab.x + size.width / 2
-  const base = groundY(level, crab.x)
-  drawCrab(ctx, level, { ...crab, height: crab.height * Math.max(0, 1 - since / 0.45) }, size, time)
+  if (since < 0 || fade <= 0) return
+  const middle = x + crab.width / 2
+  const base = groundY(level, x)
 
   ctx.save()
   ctx.globalAlpha = Math.min(1, fade * 2)
-  ellipse(ctx, middle, base + 3, size.width * 0.5, 6, '#d6b26f')
+  ellipse(ctx, middle, base + 3, crab.width * 0.5, 6, '#d6b26f')
   for (let i = 0; i < 16; i++) {
     const across = (i / 15) * 2 - 1
     const done = Math.min(1, since / (0.5 + ((i * 7) % 5) * 0.08))
     if (done === 1) continue
-    const x = middle + across * (18 + 45 * done)
+    const grainX = middle + across * (18 + 45 * done)
     const y = base - (25 + ((i * 23) % 35)) * 4 * done * (1 - done)
-    circle(ctx, x, y, 2.5 + (i % 3), i % 2 === 0 ? '#e3c485' : '#cfa861')
+    circle(ctx, grainX, y, 2.5 + (i % 3), i % 2 === 0 ? '#e3c485' : '#cfa861')
   }
   ctx.restore()
 }

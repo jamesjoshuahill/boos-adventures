@@ -1,11 +1,11 @@
 import type { Level } from '../game/level'
-import { STEP, walkingCrabs, type Game } from '../game/rules'
+import { STEP, crabPose, type Game } from '../game/rules'
 import { drawAnnie } from './annie'
 import {
   drawBeachBackground,
-  drawBuriedCrab,
   drawRock,
   drawSand,
+  drawSandSpray,
   drawShallows,
   drawCrab,
 } from './beach'
@@ -39,12 +39,16 @@ export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
   level.balls.forEach((ball, index) => {
     if (!game.collected[index]) drawBall(ctx, level, ball, time)
   })
+  level.crabs.forEach((crab, index) => {
+    const state = game.crabs[index]!
+    drawCrab(ctx, level, crab, crabPose(crab, state, time))
+    if (state.outAt !== null) drawSandSpray(ctx, level, crab, crab.to, time - state.outAt)
+    if (state.buriedAt !== null) {
+      drawSandSpray(ctx, level, crab, crabPose(crab, state, time).x, time - state.buriedAt)
+    }
+  })
   drawAnnie(ctx, game, x, y, time)
-  if (level.crabs) {
-    for (const crab of walkingCrabs(game, time)) drawCrab(ctx, level, crab, level.crabs, time)
-    for (const crab of game.buriedCrabs) drawBuriedCrab(ctx, level, crab, level.crabs, time)
-    drawShallows(ctx, level, time)
-  }
+  if (level.scene === 'beach') drawShallows(ctx, level, time)
   ctx.restore()
 
   drawCounter(ctx, game)

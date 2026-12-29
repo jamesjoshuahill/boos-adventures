@@ -1,7 +1,7 @@
 // The rules of the game. No browser code, so they can be tested on their own.
 // x grows to the right and y grows downwards, as on the canvas.
 
-import type { Ball, Bush, Level, Rock, Tree } from './level'
+import type { Ball, Bush, Crab, Level, Rock, Tree } from './level'
 
 export const STEP = 1 / 120
 /** The lowest ground. */
@@ -31,12 +31,14 @@ const CRUSH_MARGIN = 10
 const BALL_GRAVITY = 900
 /** Running into something more slowly than this doesn't count as a bump, nor does pushing on it. */
 const BUMP_SPEED = 100
-/** A crab comes up out of the sand, and later digs back into it, over this distance. */
-const DIG_DISTANCE = 200
-/** A crab showing less than this only tickles her paws. */
-const HARMLESS_CRAB = 12
-/** So do the legs that stick out at each side. */
-const CRAB_EDGE = 10
+/** A hidden crab comes out when Annie is this close to it. */
+const CRAB_WAKE_DISTANCE = 420
+/** Seconds to climb out of the sand. She can't be hurt until it is out. */
+export const CRAB_CLIMB_TIME = 0.7
+/** Seconds to dig itself back in. */
+const CRAB_DIG_TIME = 0.4
+/** The legs that stick out at each side don't touch her. */
+const CRAB_EDGE = 6
 
 export interface Input {
   left: boolean
@@ -70,17 +72,21 @@ export interface Annie {
 /** Something that makes a sound. */
 export type GameEvent = 'ball' | 'crush' | 'bump'
 
-export interface Crab {
-  /** Tells the crabs apart. The ones already out at the start have negative numbers. */
-  number: number
-  /** Left edge. */
-  x: number
-  /** How much of it is above the sand. */
-  height: number
+export interface CrabState {
+  /** When it started to come out of the sand, or null while it hides. */
+  outAt: number | null
+  /** When Annie landed on it and it dug itself back in for good, or null. */
+  buriedAt: number | null
 }
 
-export interface BuriedCrab extends Crab {
-  buriedAt: number
+/** Where a crab is, for collisions and drawing. */
+export interface CrabPose {
+  /** Left edge. */
+  x: number
+  /** How much of it is above the sand, from 0 to 1. */
+  out: number
+  /** The way it is walking. */
+  heading: 1 | -1
 }
 
 export interface Game {
@@ -91,8 +97,8 @@ export interface Game {
   collected: boolean[]
   /** One for each bush of the level: when Annie crushed it, or null while it is whole. */
   crushedAt: (number | null)[]
-  /** The crabs that bumped into Annie, and dug themselves in. */
-  buriedCrabs: BuriedCrab[]
+  /** One for each crab of the level. */
+  crabs: CrabState[]
   /** What happened in the last step. */
   events: GameEvent[]
 }
@@ -123,7 +129,7 @@ export function newGame(level: Level): Game {
     },
     collected: level.balls.map(() => false),
     crushedAt: level.bushes.map(() => null),
-    buriedCrabs: [],
+    crabs: level.crabs.map(() => ({ outAt: null, buriedAt: null })),
     events: [],
   }
 }
@@ -169,24 +175,20 @@ export function bushX(bush: Bush, time: number): number {
   return bush.from + (bush.to - bush.from) * along
 }
 
-/** The crabs out at a moment, whether or not they have bumped into Annie. */
-export function crabsAt(level: Level, time: number): Crab[] {
-  if (!level.crabs) return []
-  const { from, to, speed, every, height } = level.crabs
-  const life = (from - to) / speed
-  const crabs: Crab[] = []
-  for (let number = Math.ceil((time - life) / every); number * every <= time; number++) {
-    const x = from - speed * (time - number * every)
-    const out = Math.min(1, (from - x) / DIG_DISTANCE, (x - to) / DIG_DISTANCE)
-    crabs.push({ number, x, height: height * Math.max(0, out) })
+export function crabPose(crab: Crab, state: CrabState, time: number): CrabPose {
+  const { outAt, buriedAt } = state
+  if (outAt === null) return { x: crab.to, out: 0, heading: -1 }
+  // Once it digs itself in, it stays where it was.
+  const now = buriedAt === null ? time : Math.min(time, buriedAt)
+  // Half a period on, bushX is at `to` and turning back.
+  const walked = Math.max(0, now - outAt - CRAB_CLIMB_TIME) + crab.period / 2
+  const climbed = Math.max(0, Math.min(1, (now - outAt) / CRAB_CLIMB_TIME))
+  const dug = buriedAt === null ? 0 : Math.max(0, Math.min(1, (time - buriedAt) / CRAB_DIG_TIME))
+  return {
+    x: bushX(crab, walked),
+    out: climbed * (1 - dug),
+    heading: Math.sin((2 * Math.PI * walked) / crab.period) >= 0 ? 1 : -1,
   }
-  return crabs
-}
-
-/** The crabs still walking: those that haven't bumped into Annie. */
-export function walkingCrabs(game: Game, time = game.time): Crab[] {
-  const buried = new Set(game.buriedCrabs.map(({ number }) => number))
-  return crabsAt(game.level, time).filter(({ number }) => !buried.has(number))
 }
 
 /** Middle of a ball. */
@@ -288,44 +290,52 @@ function land(annie: Annie, y: number): void {
 
 /** Landing on a bush crushes it. Touching it any other way bounces her away. */
 function meetBushes(game: Game): void {
-  const { annie, level, time } = game
-  for (const [index, bush] of level.bushes.entries()) {
+  for (const [index, bush] of game.level.bushes.entries()) {
     if (game.crushedAt[index] !== null) continue
-    const left = bushX(bush, time)
-    const bottom = groundY(level, bush.from)
-    const box = { left, right: left + bush.width, top: bottom - bush.height, bottom }
-    if (!overlap(annieBox(annie), box)) continue
-
-    if (annie.vy > 0 && annie.previousY <= box.top + CRUSH_MARGIN) {
-      game.crushedAt[index] = time
-      annie.vy = -CRUSH_HOP_SPEED
-      game.events.push('crush')
-      return
-    }
-    if (annie.dizzy > 0) continue
-    bounceAway(game, left + bush.width / 2)
-    return
+    const landed = meetWalker(game, bush, bushX(bush, game.time), 0)
+    if (!landed) continue
+    game.crushedAt[index] = game.time
+    game.events.push('crush')
   }
 }
 
-/** A crab digs itself in when it touches Annie, which is why it can only bump her once. */
+/** Crabs are like bushes, but come out of the sand first. Landing on one sends it back in. */
 function meetCrabs(game: Game): void {
-  const { annie, level, time } = game
-  if (!level.crabs || annie.dizzy > 0) return
-  for (const crab of walkingCrabs(game)) {
-    if (crab.height < HARMLESS_CRAB) continue
-    const bottom = groundY(level, crab.x)
-    const box = {
-      left: crab.x + CRAB_EDGE,
-      right: crab.x + level.crabs.width - CRAB_EDGE,
-      top: bottom - crab.height,
-      bottom,
+  for (const [index, crab] of game.level.crabs.entries()) {
+    const state = game.crabs[index]!
+    if (state.buriedAt !== null) continue
+    if (state.outAt === null) {
+      const distance = Math.abs(game.annie.x - (crab.to + crab.width / 2))
+      if (distance < CRAB_WAKE_DISTANCE) state.outAt = game.time
+      continue
     }
-    if (!overlap(annieBox(annie), box)) continue
-    game.buriedCrabs.push({ ...crab, buriedAt: time })
-    bounceAway(game, crab.x + level.crabs.width / 2)
-    return
+    const { x, out } = crabPose(crab, state, game.time)
+    if (out < 1 || !meetWalker(game, crab, x, CRAB_EDGE)) continue
+    state.buriedAt = game.time
+    game.events.push('bump')
   }
+}
+
+/**
+ * Hops Annie off a bush or crab if she lands on it, and bounces her away if she touches it any other
+ * way. `edge` is how much of each side is harmless. Returns whether she landed on it.
+ */
+function meetWalker(game: Game, walker: Bush | Crab, x: number, edge: number): boolean {
+  const { annie, level } = game
+  const bottom = groundY(level, walker.from)
+  const box = {
+    left: x + edge,
+    right: x + walker.width - edge,
+    top: bottom - walker.height,
+    bottom,
+  }
+  if (!overlap(annieBox(annie), box)) return false
+  if (annie.vy > 0 && annie.previousY <= box.top + CRUSH_MARGIN) {
+    annie.vy = -CRUSH_HOP_SPEED
+    return true
+  }
+  if (annie.dizzy === 0) bounceAway(game, x + walker.width / 2)
+  return false
 }
 
 /** Knocks her away from a point, dizzy. */

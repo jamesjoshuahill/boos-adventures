@@ -4,7 +4,7 @@ A 2D platform game for a desktop browser. You are Annie, nickname The Boo, a ver
 who loves orange, bouncy balls. Collect every ball in each level:
 
 - **The Park:** jump the trees, and crush the moving bushes by landing on them.
-- **The Beach:** jump the red crabs scuttling in from the sea, and climb the rocks.
+- **The Beach:** watch for red crabs coming out of the sand, jump them or land on them, and climb the rocks.
 
 [Play it online](https://jamesjoshuahill.github.io/boos-adventures/). It needs a keyboard.
 

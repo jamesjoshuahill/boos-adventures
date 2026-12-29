@@ -3,6 +3,7 @@ import { levels, park, type Level } from '../src/game/level'
 import {
   ANNIE_WIDTH,
   BALL_RADIUS,
+  CRAB_CLIMB_TIME,
   DIZZY_TIME,
   GROUND_Y,
   RUN_SPEED,
@@ -10,10 +11,10 @@ import {
   ballY,
   ballsLeft,
   bushX,
+  crabPose,
   groundY,
   isComplete,
   newGame,
-  walkingCrabs,
   solids,
   step,
   type Game,
@@ -35,7 +36,7 @@ function field(parts: Partial<Level> = {}): Level {
     trees: [],
     rocks: [],
     bushes: [],
-    crabs: null,
+    crabs: [],
     balls: [farBall],
     ...parts,
   }
@@ -270,56 +271,65 @@ describe('balls', () => {
 })
 
 describe('crabs', () => {
-  /** One crab at a time, far apart. */
-  const crabs = { from: 1600, to: 0, speed: 190, every: 100, width: 64, height: 44 }
+  const crab = { from: 700, to: 950, width: 64, height: 44, period: 6 }
+  const pose = (game: Game) => crabPose(game.level.crabs[0]!, game.crabs[0]!, game.time)
 
-  test.each([
-    { how: 'standing still', input: {}, reach: 10 },
-    { how: 'standing still, a little early', input: {}, reach: 45 },
-    { how: 'running at it, late', input: { right: true }, reach: 40 },
-    { how: 'running at it, early', input: { right: true }, reach: 300 },
-  ])('can be jumped $how', ({ input, reach }) => {
-    const game = newGame(field({ crabs }))
-    let jumping = false
-    for (let i = 0; i < 840; i++) {
-      const crab = walkingCrabs(game)[0]!
-      const jumpPressed: boolean = !jumping && crab.x - (game.annie.x + HALF) < reach
-      jumping ||= jumpPressed
-      step(game, keys({ ...input, jump: jumping, jumpPressed }))
-    }
-    expect(jumping).toBe(true)
-    expect(walkingCrabs(game)[0]!.x + crabs.width).toBeLessThan(game.annie.x - HALF)
-    expect(game.buriedCrabs).toEqual([])
+  test('hide until Annie comes near, then climb out and patrol back and forth', () => {
+    const game = newGame(field({ crabs: [crab], startX: 200 }))
+    play(game, 3)
+    expect(pose(game).out).toBe(0)
+
+    game.annie.x = 600
+    play(game, CRAB_CLIMB_TIME / 2)
+    expect(pose(game).x).toBe(crab.to)
+    expect(pose(game).out).toBeCloseTo(0.5, 1)
+
+    // Out of its way, to watch it go there and back.
+    game.annie.x = 200
+    const xs: number[] = []
+    const headings = new Set<number>()
+    play(game, 13, keys(), () => {
+      xs.push(pose(game).x)
+      headings.add(pose(game).heading)
+    })
+    expect(pose(game).out).toBe(1)
+    expect(Math.min(...xs)).toBeCloseTo(crab.from, 0)
+    expect(Math.max(...xs)).toBeCloseTo(crab.to, 0)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(crab.from)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(crab.to)
+    expect(headings).toEqual(new Set([1, -1]))
+    // No jumps
+    xs.slice(1).forEach((x, i) => expect(Math.abs(x - xs[i]!)).toBeLessThan(2))
   })
 
-  test('knock Annie back, dizzy, and dig themselves in', () => {
-    const game = newGame(field({ crabs }))
-    for (let i = 0; i < 2000 && game.annie.dizzy === 0; i++) step(game, keys())
+  test('cannot hurt Annie while they climb out', () => {
+    const game = newGame(field({ crabs: [crab], startX: 980 }))
+    play(game, CRAB_CLIMB_TIME - 0.05, keys(), () => expect(game.annie.dizzy).toBe(0))
+  })
+
+  test('bounce her away from the side, and keep walking', () => {
+    const game = newGame(field({ crabs: [crab], startX: 600 }))
+    for (let i = 0; i < 600 && game.annie.dizzy === 0; i++) step(game, keys({ right: true }))
     expect(game.annie.dizzy).toBe(DIZZY_TIME)
+    expect(game.annie.vx).toBeLessThan(0)
     expect(game.events).toEqual(['bump'])
-    expect(game.buriedCrabs).toHaveLength(1)
-    expect(walkingCrabs(game)).toEqual([])
-    play(game, DIZZY_TIME)
-    expect(game.annie.x).toBeLessThan(500 - 80)
+    expect(game.crabs[0]!.buriedAt).toBeNull()
   })
 
-  test('catch her only once when there is a rock behind her', () => {
-    const rock = { x: 350, width: 100, height: 80 }
+  test('dig themselves in for good when she lands on one', () => {
+    const still = { ...crab, from: 950 }
+    const game = newGame(field({ crabs: [still], startX: 800 }))
+    play(game, 1)
+    game.annie.x = 980
+    game.annie.y = GROUND_Y - 200
     const events: GameEvent[] = []
-    const game = newGame(field({ crabs, rocks: [rock] }))
-    play(game, 10, keys(), () => events.push(...game.events))
+    play(game, 3, keys(), () => {
+      events.push(...game.events)
+      expect(game.annie.dizzy).toBe(0)
+    })
     expect(events).toEqual(['bump'])
-    expect(game.annie.x).toBeGreaterThanOrEqual(450 + HALF)
-  })
-
-  test('pass under her while she stands on a rock', () => {
-    const rock = { x: 450, width: 100, height: 70 }
-    const game = newGame(field({ crabs, rocks: [rock] }))
-    game.annie.y = GROUND_Y - 70
-    play(game, 7.5)
-    expect(walkingCrabs(game)[0]!.x).toBeLessThan(400)
-    expect(game.buriedCrabs).toEqual([])
-    expect(game.annie.y).toBe(GROUND_Y - 70)
+    expect(pose(game).out).toBe(0)
+    expect(game.annie.y).toBe(GROUND_Y)
   })
 })
 
@@ -380,9 +390,10 @@ function scriptedPlayer(game: Game, wasJumping: boolean): Input {
     const left = bushX(bush, time)
     return isClose(left, left + bush.width, 90)
   })
-  const crabAhead = walkingCrabs(game).some(
-    ({ x, height }) => height > 5 && isClose(x, x + (level.crabs?.width ?? 0), 150),
-  )
+  const crabAhead = level.crabs.some((crab, index) => {
+    const { x, out } = crabPose(crab, game.crabs[index]!, time)
+    return out > 0 && isClose(x, x + crab.width, 90)
+  })
   const wantsJump = annie.onGround ? blockAhead || bushAhead || crabAhead : wasJumping
   return {
     left: distance < -4,
