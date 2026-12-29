@@ -1,5 +1,6 @@
 import type { Level } from '../game/level'
 import { STEP, crabPose, type Game } from '../game/rules'
+import type { Device } from '../input/input'
 import { drawAnnie } from './annie'
 import {
   drawBeachBackground,
@@ -13,22 +14,27 @@ import { drawBackground, drawBall, drawBush, drawGround, drawLeafPile, drawSign,
 import { VIEW_WIDTH, type Ctx } from './shapes'
 import { drawTreats } from './treats'
 
+/** The left edge of the view, with Annie in the middle except near the ends of the level. */
+export function cameraAt(level: Level, annieX: number): number {
+  return Math.max(0, Math.min(level.width - VIEW_WIDTH, annieX - VIEW_WIDTH / 2))
+}
+
 /**
  * Draws one frame, VIEW_WIDTH by VIEW_HEIGHT. `ahead` is how far, from 0 to 1, the frame falls
  * between the last two steps, so movement is smooth when frames and steps don't line up.
  */
-export function drawScene(ctx: Ctx, game: Game, ahead: number): void {
+export function drawScene(ctx: Ctx, game: Game, ahead: number, device: Device): void {
   const { annie, level } = game
   const x = annie.previousX + (annie.x - annie.previousX) * ahead
   const y = annie.previousY + (annie.y - annie.previousY) * ahead
   const time = Math.max(0, game.time - STEP * (1 - ahead))
-  const cameraX = Math.max(0, Math.min(level.width - VIEW_WIDTH, x - VIEW_WIDTH / 2))
+  const cameraX = cameraAt(level, x)
 
   drawScenery(ctx, level, cameraX, time)
 
   ctx.save()
   ctx.translate(-cameraX, 0)
-  drawSign(ctx, level, level.startX + 190)
+  drawSign(ctx, level, level.startX + 190, device)
   drawTreats(ctx, level, level.width - 80)
   for (const tree of level.trees) drawTree(ctx, level, tree)
   for (const rock of level.rocks) drawRock(ctx, level, rock)

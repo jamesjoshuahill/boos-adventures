@@ -1,0 +1,224 @@
+/* The canvas holds the picture. Everything to click or tap is on top of it. */
+
+:root {
+  --ink: #4a2f1b;
+  --cream: #fffaf0;
+  --orange: #ff8c1f;
+  /* Size of the picture against its 960 by 540 view. Set by main.ts. */
+  --scale: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* No scrolling, zooming, selecting or long-press menus during play. */
+html,
+body {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #35573a;
+  color: var(--ink);
+  font-family: ui-rounded, 'Trebuchet MS', 'Nunito', sans-serif;
+}
+
+#stage {
+  position: relative;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  touch-action: none;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+#corner {
+  position: absolute;
+  top: max(6px, calc(18px * var(--scale)));
+  right: max(6px, calc(18px * var(--scale)));
+  display: flex;
+  gap: 8px;
+}
+
+.icon {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 14px;
+  background: #fffaf0e6;
+}
+
+.icon[aria-expanded='true'] {
+  background: var(--orange);
+}
+
+.solid {
+  fill: currentColor;
+}
+
+#sound[aria-pressed='true'] .off,
+#sound[aria-pressed='false'] .on {
+  display: none;
+}
+
+/* Lets clicks through, so it never blocks a jump. */
+#keys {
+  position: absolute;
+  top: calc(max(6px, 18px * var(--scale)) + 52px);
+  right: max(6px, calc(18px * var(--scale)));
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: #fffaf0e6;
+  font-size: 14px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+#keys div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+#keys dt {
+  font-weight: bold;
+}
+
+#keys dd {
+  margin: 0;
+}
+
+#finished {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: max(10px, calc(22px * var(--scale))) max(10px, calc(28px * var(--scale)));
+  border-radius: 20px;
+  background: #fffaf0f2;
+  text-align: center;
+}
+
+#finished h1 {
+  margin: 0;
+  font-size: max(20px, calc(34px * var(--scale)));
+}
+
+#finished p {
+  margin: 2px 0 10px;
+  font-size: max(15px, calc(20px * var(--scale)));
+}
+
+#finished div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+#finished button {
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #ecd9b8;
+  font-size: max(15px, calc(17px * var(--scale)));
+  font-weight: bold;
+}
+
+#finished #next {
+  background: var(--orange);
+}
+
+/* The touch controls sit at the edges of the window, clear of the notch and the home bar. */
+#pad,
+#jump {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  border-radius: 40px;
+  background: #fffaf0a6;
+  touch-action: none;
+}
+
+#pad {
+  left: calc(14px + env(safe-area-inset-left));
+}
+
+#jump {
+  right: calc(14px + env(safe-area-inset-right));
+}
+
+#pad svg,
+#jump svg {
+  width: 80px;
+  height: 80px;
+  padding: 20px;
+  border-radius: 40px;
+}
+
+#pad[data-direction='left'] svg:first-child,
+#pad[data-direction='right'] svg:last-child,
+#jump[data-held] {
+  background: var(--orange);
+}
+
+#turn {
+  display: none;
+  position: fixed;
+  top: calc(20px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  margin: 0;
+  color: var(--cream);
+  text-align: center;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  [data-device='touch'] #turn {
+    display: block;
+  }
+}

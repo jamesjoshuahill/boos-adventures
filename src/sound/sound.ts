@@ -12,7 +12,7 @@ let master: GainNode
 let effects: GainNode
 let muted = false
 
-/** Call on a key press or a click: browsers keep a page silent until then. */
+/** Call on a key press, a click or the end of a touch: browsers keep a page silent until then. */
 export function wakeSound(): void {
   if (audio) {
     if (audio.state !== 'running' && !document.hidden) void audio.resume()
@@ -42,9 +42,11 @@ export function playSound(event: GameEvent): void {
   if (audio?.state === 'running') EFFECTS[event](audio, effects)
 }
 
-export function toggleSound(): void {
+/** Returns whether the sound is now on. */
+export function toggleSound(): boolean {
   muted = !muted
   if (audio) master.gain.setTargetAtTime(muted ? 0 : 1, audio.currentTime, 0.01)
+  return !muted
 }
 
 document.addEventListener('visibilitychange', () => {

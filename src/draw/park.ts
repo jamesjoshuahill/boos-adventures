@@ -1,5 +1,6 @@
 import type { Ball, Bush, Level, Tree } from '../game/level'
 import { BALL_RADIUS, GROUND_Y, ballY, bushX, groundY } from '../game/rules'
+import type { Device } from '../input/input'
 import { FONT, VIEW_HEIGHT, VIEW_WIDTH, circle, ellipse, fluff, leaves, type Ctx } from './shapes'
 
 const BUSH_DARK = '#1f7a68'
@@ -85,8 +86,13 @@ function drawFlowersAndStones(ctx: Ctx, level: Level): void {
   }
 }
 
+const SIGN = {
+  mouse: ['Point to run', 'Click to jump'],
+  touch: ['← →  to run', '↑  to jump'],
+} as const
+
 /** A sign by the start with the controls on it. */
-export function drawSign(ctx: Ctx, level: Level, x: number): void {
+export function drawSign(ctx: Ctx, level: Level, x: number, device: Device): void {
   const base = groundY(level, x)
   ctx.fillStyle = '#a87b4f'
   ctx.fillRect(x - 78, base - 100, 9, 102)
@@ -99,8 +105,9 @@ export function drawSign(ctx: Ctx, level: Level, x: number): void {
   ctx.font = `bold 17px ${FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('← →  or  A D  to run', x, base - 134)
-  ctx.fillText('Space to jump', x, base - 106)
+  const [run, jump] = SIGN[device]
+  ctx.fillText(run, x, base - 134)
+  ctx.fillText(jump, x, base - 106)
 }
 
 export function drawTree(ctx: Ctx, level: Level, tree: Tree): void {

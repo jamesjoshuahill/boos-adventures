@@ -1,6 +1,6 @@
-import { ballsLeft, isComplete, type Game } from '../game/rules'
+import { ballsLeft, type Game } from '../game/rules'
 import { drawBallAt } from './park'
-import { FONT, VIEW_WIDTH, type Ctx } from './shapes'
+import { FONT, type Ctx } from './shapes'
 
 const INK = '#4a2f1b'
 
@@ -12,22 +12,6 @@ export function drawCounter(ctx: Ctx, game: Game): void {
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(`${ballsLeft(game)} to find`, 70, 43)
-
-  if (isComplete(game)) drawComplete(ctx)
-}
-
-function drawComplete(ctx: Ctx): void {
-  const middle = VIEW_WIDTH / 2
-  panel(ctx, middle - 230, 130, 460, 130)
-  ctx.fillStyle = INK
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = `bold 34px ${FONT}`
-  ctx.fillText('Good girl, Boo!', middle, 175)
-  ctx.font = `20px ${FONT}`
-  ctx.fillText('You found every ball!', middle, 208)
-  ctx.font = `17px ${FONT}`
-  ctx.fillText('R to play again  ·  Esc to choose a level', middle, 238)
 }
 
 function panel(ctx: Ctx, x: number, y: number, width: number, height: number): void {

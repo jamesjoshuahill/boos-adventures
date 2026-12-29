@@ -1,5 +1,6 @@
 import { levels, type Level } from '../game/level'
 import { GROUND_Y, newGame } from '../game/rules'
+import type { Device } from '../input/input'
 import { drawAnnie } from './annie'
 import { drawCrab, drawRock } from './beach'
 import { drawBallAt, drawTree } from './park'
@@ -28,7 +29,7 @@ export function cardAt(x: number, y: number): number | null {
   return index === -1 ? null : index
 }
 
-export function drawTitle(ctx: Ctx, chosen: number, time: number): void {
+export function drawTitle(ctx: Ctx, chosen: number, time: number, device: Device): void {
   drawScenery(ctx, levels[0]!, 0, time)
 
   ctx.textAlign = 'center'
@@ -55,7 +56,7 @@ export function drawTitle(ctx: Ctx, chosen: number, time: number): void {
   ctx.font = `bold 17px ${FONT}`
   ctx.strokeStyle = '#fffaf0'
   ctx.lineWidth = 5
-  const help = '← →  and Enter, or click      M: sound on or off'
+  const help = device === 'touch' ? 'Tap a level to play' : 'Click a level to play'
   ctx.strokeText(help, VIEW_WIDTH / 2, 418)
   ctx.fillStyle = INK
   ctx.fillText(help, VIEW_WIDTH / 2, 418)

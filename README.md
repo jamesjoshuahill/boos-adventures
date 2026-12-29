@@ -1,24 +1,26 @@
 # The Boo's Adventures
 
-A 2D platform game for a desktop browser. You are Annie, nickname The Boo, a very fluffy brown dog
+A 2D platform game for a browser, on a laptop, phone or tablet. You are Annie, nickname The Boo, a very fluffy brown dog
 who loves orange, bouncy balls. Collect every ball in each level:
 
 - **The Park:** jump the trees, and crush the moving bushes by landing on them.
 - **The Beach:** watch for red crabs coming out of the sand, jump them or land on them, and climb the rocks.
 
-[Play it online](https://jamesjoshuahill.github.io/boos-adventures/). It needs a keyboard.
+[Play it online](https://jamesjoshuahill.github.io/boos-adventures/).
 
 ## Controls
 
-| Keys | |
-| --- | --- |
-| Left and right arrows, or A and D | Run |
-| Space, up arrow or W | Jump; let go early for a lower hop |
-| R | Restart the level |
-| Esc | Choose a level |
-| M | Sound on or off |
+| | Mouse | Touch | Keyboard |
+| --- | --- | --- | --- |
+| Run | Point where Annie should go | Arrows, bottom left | Left and right arrows, or A and D |
+| Jump | Click | Jump button, bottom right | Space, up arrow or W |
+| Restart the level | Button, top right | Button, top right | R |
+| Back to the title | Button, top right | Button, top right | Esc |
+| Sound on or off | Loudspeaker, top right | Loudspeaker, top right | M |
+| Choose a level | Click it | Tap it | Arrows and Enter, or its number |
 
-On the title screen, choose with the arrows and Enter, the level's number, or the mouse.
+Hold jump to go higher, or let go early for a lower hop. On a laptop, the keyboard button at the top
+right shows or hides the keys.
 
 ## Running it
 

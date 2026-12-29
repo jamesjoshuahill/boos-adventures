@@ -91,3 +91,7 @@ The sandbox has no browser. Still pictures of the drawing code can be rendered o
 | `src/sound/effects.ts` | The woof, rustle and boing |
 | `src/sound/woof.wav` | Annie's bark, trimmed from a recording the user made |
 | `src/sound/sound.ts` | Starting, muting and pausing the sound |
+
+## Third version: mouse and touch
+
+See [the plan for mouse and touch controls](mouse-and-touch-plan.md).
